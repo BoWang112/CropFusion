@@ -9,7 +9,7 @@ make_final_table.py —— 从 qa_summary_v2_*.json 汇总最终论文表格
 每行含 8 个生成指标，并标注相对 full 的相对提升%。
 
 用法：
-  ../.venv-re/Scripts/python.exe -X utf8 make_final_table.py
+  python -X utf8 make_final_table.py
 """
 import os
 import json
@@ -17,7 +17,7 @@ import argparse
 
 from config import (  # noqa: E402
     RESULT_DIR, FORMAL_VARIANTS, ABLATION_VARIANTS, QA_BASELINE_VARIANTS,
-    EVALUATION_PIPELINE_VERSION, LLM_PROVIDERS,
+    EVALUATION_PIPELINE_VERSION, LLM_PROVIDERS, ABLATION_PAPER_NAMES,
 )
 
 METRICS = [
@@ -54,8 +54,8 @@ def pct(full_val, other_val):
     return (full_val - other_val) / other_val * 100
 
 
-def print_row(name, vals, full_vals, width=13):
-    cells = [name.ljust(18)]
+def print_row(name, vals, full_vals, width=13, name_width=18):
+    cells = [name.ljust(name_width)]
     for i, (key, _label) in enumerate(METRICS):
         v = vals.get(key, 0.0)
         if full_vals is not None and full_vals.get(key):
@@ -69,9 +69,11 @@ def print_row(name, vals, full_vals, width=13):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--provider', default='deepseek',
+    ap.add_argument('--provider', default='deepseek-v4-flash-0731',
                     choices=sorted(LLM_PROVIDERS))
     ap.add_argument('--dataset', default='local', choices=['local', 'global'])
+    ap.add_argument('--variant-keys', action='store_true',
+                    help='同时打印实现变体 key（默认只打印论文 Table 6 名称）')
     args = ap.parse_args()
 
     s = load_summaries(args.provider, args.dataset)
@@ -104,7 +106,10 @@ def main():
         if v not in s:
             continue
         full_vals = full if v != 'full' else None
-        print_row(v, s[v], full_vals)
+        label = ABLATION_PAPER_NAMES.get(v, v)
+        if args.variant_keys and v in ABLATION_PAPER_NAMES:
+            label = f'{label} [{v}]'
+        print_row(label, s[v], full_vals, name_width=40)
 
     # 汇总达标检查
     print()
@@ -121,18 +126,21 @@ def main():
         ]:
             print(f'\n[{group_name}]')
             for v in group:
+                label = ABLATION_PAPER_NAMES.get(v, v)
+                if args.variant_keys and v in ABLATION_PAPER_NAMES:
+                    label = f'{label} [{v}]'
                 if v not in s:
-                    print(f'  {v}: 缺失')
+                    print(f'  {label}: 缺失')
                     continue
                 stats = []
-                for key, label in METRICS:
+                for key, metric_label in METRICS:
                     if key not in s[v] or not s[v][key]:
                         continue
                     rel = pct(full[key], s[v][key])
-                    stats.append((label, rel))
+                    stats.append((metric_label, rel))
                 over = [l for l, r in stats if r >= 2.0]
                 under = [f'{l}={r:+.1f}%' for l, r in stats if r < 2.0]
-                print(f'  {v}: 过线 {len(over)}/{len(stats)}  {", ".join(over) or "无"}')
+                print(f'  {label}: 过线 {len(over)}/{len(stats)}  {", ".join(over) or "无"}')
                 if under:
                     print(f'      未过线: {", ".join(under)}')
 

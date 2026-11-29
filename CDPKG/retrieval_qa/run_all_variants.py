@@ -5,8 +5,12 @@ run_all_variants.py —— 串行跑完整模型、七项消融和全部问答�
 统一使用 run_eval_resumable.py 的新版评估协议：
 
 - 完整模型：full
-- 七项消融：-no-text-rrf / -no-graph-rerank / -no-semantic-graph /
-  -no-entity-graph / -no-evidence-prompt / -no-fewshot / -no-diag-constraints
+- 七项消融（对应论文 Table 6）：
+  text-level RRF / graph-level re-ranking / semantic-driven graph retrieval /
+  entity-driven graph retrieval / evidence-grounded prompt /
+  dynamic few-shot examples / task-adaptive response organization
+  （实现 key：-no-text-rrf / -no-graph-rerank / -no-semantic-graph /
+   -no-entity-graph / -no-evidence-prompt / -no-fewshot / -no-diag-constraints）
 - 问答基线：naive-text / hybrid-text / graph-only / grag-local /
   lightrag / g-retriever / pathrag / sg-rag
 
@@ -16,9 +20,10 @@ run_all_variants.py —— 串行跑完整模型、七项消融和全部问答�
   data/results/qa_progress_v2_<variant>[_global][_provider].json
   data/results/qa_summary_v2_<variant>[_global][_provider].json
 
-运行方式：
-  .venv-re/Scripts/python.exe -X utf8 -u run_all_variants.py
-  .venv-re/Scripts/python.exe -X utf8 -u run_all_variants.py --provider shennong
+运行方式（论文默认 DeepSeek-V4-Flash-0731）：
+  python -X utf8 -u run_all_variants.py
+  python -X utf8 -u run_all_variants.py --provider shennong-v4.0
+  python -X utf8 -u run_all_variants.py --provider qwen3.7-plus
 """
 import os
 import sys
@@ -35,7 +40,9 @@ from config import (  # noqa: E402
     EVALUATION_PIPELINE_VERSION, LLM_PROVIDERS,
 )
 
-PYTHON = os.path.join(THIS_DIR, '..', '.venv-re', 'Scripts', 'python.exe')
+# 优先使用仓库自带的 .venv-re 解释器（原实验环境）；不存在时回退到当前解释器。
+_VENV_PYTHON = os.path.join(THIS_DIR, '..', '.venv-re', 'Scripts', 'python.exe')
+PYTHON = _VENV_PYTHON if os.path.exists(_VENV_PYTHON) else sys.executable
 SCRIPT = os.path.join(THIS_DIR, 'run_eval_resumable.py')
 
 VARIANTS = list(FORMAL_VARIANTS)
@@ -79,9 +86,10 @@ def variant_done(variant, provider, dataset, total_expected):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument('--provider', default='deepseek',
+    ap.add_argument('--provider', default='deepseek-v4-flash-0731',
                     choices=sorted(LLM_PROVIDERS),
-                    help='LLM provider（模型 ID 由对应环境变量传入）')
+                    help='LLM provider；论文默认 DeepSeek-V4-Flash-0731，'
+                         '跨模型对比用 shennong-v4.0 / qwen3.7-plus')
     ap.add_argument('--dataset', default='local', choices=['local', 'global'])
     args = ap.parse_args()
 

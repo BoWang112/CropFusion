@@ -174,13 +174,20 @@ if __name__ == '__main__':
     ap.add_argument('--values', nargs='*', type=float, default=None,
                     help='取值列表（默认用 SWEEP_GEN；二维组合使用内置取值）')
     ap.add_argument('--subset', type=int, default=50, help='子集大小')
-    ap.add_argument('--provider', default='deepseek',
+    ap.add_argument('--provider', default='deepseek-v4-flash-0731',
                     choices=sorted(LLM_PROVIDERS),
-                    help='LLM provider（模型 ID 由对应环境变量传入）')
+                    help='LLM provider；论文默认 DeepSeek-V4-Flash-0731')
+    ap.add_argument('--allow-mock', action='store_true',
+                    help='允许在未配置 API Key 时使用模拟生成（仅调试，非有效结果）')
     ap.add_argument('--out', default=os.path.join(RESULT_DIR, 'param_sweep_gen.json'))
     args = ap.parse_args()
 
     r, kg, llm, store = load_pipeline(args.provider)
+    if llm.mock_mode and not args.allow_mock:
+        raise SystemExit(
+            f'provider={args.provider!r} 未配置有效的 API Key，LLMClient 将进入'
+            '模拟模式。正式生成参数扫描禁止使用模拟输出：请配置 API Key 与模型 ID，'
+            '或显式传入 --allow-mock 仅做链路调试。')
     qas = json.load(open(EVAL_FILE, encoding='utf-8'))[: args.subset]
 
     if args.param in TWO_D_SWEEP_GEN:

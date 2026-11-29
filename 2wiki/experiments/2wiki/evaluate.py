@@ -32,7 +32,7 @@ METHOD_FILES = {
     'G-Retriever': 'g_retriever.jsonl',
     'PathRAG': 'pathrag.jsonl',
     'SG-RAG': 'sg_rag.jsonl',
-    'Ours-Full': 'ours_full.jsonl',   # run_method.py: run_ours_full（四路检索 + 两级融合 + 动态 few-shot）
+    'Ours-Full': 'pure_graph8_fs_type.jsonl',   # 最终版：锚点强制+8图节点+按题型few-shot(K3)
 }
 ORDER = list(METHOD_FILES.keys())
 

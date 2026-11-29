@@ -101,8 +101,9 @@ def _provider_config(provider, base_url_env, base_url_default,
                      api_key_env, model_env, default_model=''):
     """构造 OpenAI 兼容 provider 配置。
 
-    实际 API 模型 ID 必须通过环境变量/外部配置传入；这里不硬编码
-    未经验证的模型标识。default_model 仅用于仓库既有、已验证的默认模型。
+    default_model 是论文中报告的模型名称（DeepSeek-V4-Flash-0731、
+    Shennong V4.0、Qwen3.7-Plus）。若服务商实际暴露的 API model ID 不同，
+    通过对应环境变量覆盖即可；代码不会猜测其他标识。
     """
     return {
         'provider': provider,
@@ -117,19 +118,29 @@ def _provider_config(provider, base_url_env, base_url_default,
     }
 
 
-# 新版 provider：模型 ID 通过环境变量传入，避免猜测/硬编码不存在的标识。
+# 论文使用的三种农业问答生成模型（论文 4.2.1 与 Table 5）。
+# provider key -> 论文中的模型名称
+PAPER_LLM_MODELS = {
+    'deepseek-v4-flash-0731': 'DeepSeek-V4-Flash-0731',
+    'shennong-v4.0': 'Shennong V4.0',
+    'qwen3.7-plus': 'Qwen3.7-Plus',
+}
+
 DEEPSEEK_V4_FLASH = _provider_config(
     'deepseek-v4-flash',
     'CDPKG_DEEPSEEK_V4_BASE_URL', 'https://api.deepseek.com/v1',
-    'CDPKG_DEEPSEEK_V4_API_KEY', 'CDPKG_DEEPSEEK_V4_MODEL', '')
+    'CDPKG_DEEPSEEK_V4_API_KEY', 'CDPKG_DEEPSEEK_V4_MODEL',
+    'DeepSeek-V4-Flash-0731')
 SHENNONG_V4 = _provider_config(
     'shennong-v4',
     'CDPKG_SHENNONG_V4_BASE_URL', 'https://api.agent-tech.cc/api/v1',
-    'CDPKG_SHENNONG_V4_API_KEY', 'CDPKG_SHENNONG_V4_MODEL', '')
+    'CDPKG_SHENNONG_V4_API_KEY', 'CDPKG_SHENNONG_V4_MODEL',
+    'Shennong V4.0')
 QWEN3_7_PLUS = _provider_config(
     'qwen3.7-plus',
     'CDPKG_QWEN_BASE_URL', '',
-    'CDPKG_QWEN_API_KEY', 'CDPKG_QWEN_MODEL', '')
+    'CDPKG_QWEN_API_KEY', 'CDPKG_QWEN_MODEL',
+    'Qwen3.7-Plus')
 
 LLM_PROVIDERS = {
     'deepseek': LLM,
@@ -174,6 +185,21 @@ ABLATION_VARIANTS = [
     '-no-text-rrf', '-no-graph-rerank', '-no-semantic-graph', '-no-entity-graph',
     '-no-evidence-prompt', '-no-fewshot', '-no-diag-constraints',
 ]
+
+# 变体 key 与论文 Table 6 中消融名称的对应关系。
+# 变体 key 是历史实现命名，为保证结果文件与实验记录的连续性保持不变；
+# 表格与文档一律使用论文名称。
+ABLATION_PAPER_NAMES = {
+    '-no-text-rrf': 'Text-level RRF',
+    '-no-graph-rerank': 'Graph-level re-ranking',
+    '-no-semantic-graph': 'Semantic-driven graph retrieval',
+    '-no-entity-graph': 'Entity-driven graph retrieval',
+    '-no-evidence-prompt': 'Evidence-grounded prompt',
+    '-no-fewshot': 'Dynamic few-shot examples',
+    # 该变体移除提示词中的「当前任务的组织要求」段（TASK_INSTRUCTIONS_CONCISE），
+    # 即按题型组织回答的指令，对应 Table 6 的 Task-adaptive response organization。
+    '-no-diag-constraints': 'Task-adaptive response organization',
+}
 QA_BASELINE_VARIANTS = [
     'naive-text', 'hybrid-text', 'graph-only',
     'grag-local', 'lightrag', 'g-retriever', 'pathrag', 'sg-rag',

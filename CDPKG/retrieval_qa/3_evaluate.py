@@ -66,7 +66,7 @@ def load_pipeline(provider=None):
     embedder = Embedder()
     llm = LLMClient(get_llm_config(provider))
     retriever = Retriever(kg, store, vindex, bindex, embedder, llm_client=llm)
-    return retriever, kg, store
+    return retriever, kg, store, llm
 
 
 def _normalize_space(text):
@@ -1133,24 +1133,33 @@ def main():
     ap.add_argument('--metrics', default='both', choices=['retrieval', 'qa', 'both'])
     ap.add_argument('--subset', type=int, default=0, help='仅评测前 N 条（0=全部）')
     ap.add_argument('--k', type=int, default=3, help='检索指标 @k（默认 3）')
-    ap.add_argument('--provider', default='deepseek',
+    ap.add_argument('--provider', default='deepseek-v4-flash-0731',
                     choices=sorted(LLM_PROVIDERS),
-                    help='LLM provider 配置（模型 ID 由对应环境变量传入）')
+                    help='LLM provider；论文默认 DeepSeek-V4-Flash-0731，'
+                         '跨模型对比用 shennong-v4.0 / qwen3.7-plus')
     ap.add_argument('--methods', nargs='*', default=['full'],
                     help='检索方法：all 或 ' +
                          ', '.join(RETRIEVAL_METHOD_SPECS) +
                          '（默认 full，使用详细通道指标；多方法/all 使用统一原子证据指标）')
     ap.add_argument('--concise', action='store_true',
                     help='兼容参数：正式评估已固定使用 concise 提示模式')
+    ap.add_argument('--allow-mock', action='store_true',
+                    help='允许在未配置 API Key 时使用模拟生成（仅用于调试，'
+                         '输出不是有效实验结果）')
     args = ap.parse_args()
 
     print('加载检索管线...')
-    retriever, kg, store = load_pipeline(args.provider)
+    retriever, kg, store, llm = load_pipeline(args.provider)
     qas = json.load(open(EVAL_FILE, encoding='utf-8'))
     print(f'评测集：{len(qas)} 组\n')
 
     if args.metrics in ('retrieval', 'both'):
         print('=' * 60)
+        if llm.mock_mode:
+            print('  ⚠ 当前 LLM 为模拟模式：实体驱动检索的查询解析会回退到'
+                  '字典匹配，结果可能与配置真实 LLM 时不同。\n'
+                  '    检索评测本身不需要生成，但请为该 provider 配置 API Key '
+                  '后再报告正式结果。', flush=True)
         retrieval_qas = qas[:args.subset] if args.subset else qas
         methods = resolve_retrieval_methods(args.methods)
         # 单个 full/ours-retrieval：保留详细文本/图谱通道指标；
@@ -1230,7 +1239,11 @@ def main():
     if args.metrics in ('qa', 'both'):
         print('=' * 60)
         print('问答性能评测（正式评估：concise 提示，与 run_eval_resumable 一致）')
-        llm = LLMClient(get_llm_config(args.provider))
+        if llm.mock_mode and not args.allow_mock:
+            raise SystemExit(
+                '未配置有效的 LLM API Key，客户端将进入模拟模式。\n'
+                '正式问答评测禁止使用模拟输出：请设置对应 provider 的 API Key '
+                '与模型 ID 后重试，或显式传入 --allow-mock 仅做链路调试。')
         if llm.mock_mode:
             print('  ⚠ 当前为模拟 LLM（未配置 API Key），结果仅用于链路验证。')
         subset = args.subset or None

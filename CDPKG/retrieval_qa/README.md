@@ -228,8 +228,10 @@ BGE 相似度选取 `fewshot_top_k=3` 条。正式提示由
 4. 返回 `answer/candidates/votes/coverage/core_conclusions/selected_index`
    等审计字段。
 
-无 API Key 时 `LLMClient` 进入确定性模拟模式，仅用于链路验证，不能当作
-真实实验结果。
+无 API Key 时 `LLMClient` 进入确定性模拟模式。模拟输出仅用于链路验证，
+不能当作真实实验结果：`run_eval_resumable.py`、`run_all_variants.py`、
+`3_evaluate.py` 的问答路径和 `param_sweep_gen.py` 在检测到模拟模式时直接
+退出，只有显式传入 `--allow-mock` 才会继续。
 
 ---
 
@@ -257,6 +259,11 @@ graph_score = 1 / (60 + graph_rank)
 合并后按 `text_score/graph_score` 降序排列；同分使用与方法名无关的稳定
 原子 ID 打破平局；随后按原子 ID 去重并合并全部来源信息，取 Top-3 计算
 Precision@3、Recall@3、F1@3、NDCG@3。
+
+F1 先对全部样本汇总 Precision 和 Recall，再按
+`F1 = 2PR / (P + R)` 计算（不是逐样本 F1 的平均），与论文中的口径一致。
+`param_sweep_retrieval.py` 直接复用本节的 `eval_retrieval_methods()` 与
+原子排序函数，因此参数敏感性分析与正式检索实验采用同一评价协议。
 
 > 这里的 `1/(60+rank)` 是**评测排序规则**。文本检索内部的 RRF 也使用
 > `rrf_k=60`，但评测不会直接使用原始 RRF 分数。
@@ -291,6 +298,10 @@ G-Retriever, PathRAG, SG-RAG, Ours-Retrieval
 `full` 与 `ours-retrieval` 都可单独选择；前者走完整证据提示路径，后者用于
 隔离检索贡献。`graph-only` 也可单独指定。
 
+检索评测本身不调用生成，但实体驱动检索的查询解析会优先使用 LLM
+（`--provider` 指定的模型），无 Key 时回退字典匹配；两种解析方式的结果可能
+不同，脚本会打印警告。报告正式检索指标前请为该 provider 配置 API Key。
+
 ### 6.5 问答指标
 
 ```bash
@@ -313,38 +324,50 @@ data/results/qa_summary_v2_<variant>[_global][_provider].json
 
 ## 7. 消融、基线与参数分析
 
-### 7.1 七项消融
+### 7.1 七项消融（论文 Table 6）
 
-`config.ABLATION_VARIANTS`：
+`config.ABLATION_VARIANTS` 的实现 key 与论文名称的对应关系写在
+`config.ABLATION_PAPER_NAMES` 中。变体 key 为历史实现命名，为保持结果文件
+连续性不改动；表格与文档使用论文名称。
 
-| 变体 | 关闭的部分 |
-|---|---|
-| `-no-text-rrf` | 文本层 RRF |
-| `-no-graph-rerank` | 图谱结构—语义重排序 |
-| `-no-semantic-graph` | 语义驱动图检索 |
-| `-no-entity-graph` | 实体驱动图检索 |
-| `-no-evidence-prompt` | 证据驱动提示模板 |
-| `-no-fewshot` | 动态 Few-shot |
-| `-no-diag-constraints` | 结构化诊断约束 |
+| 论文名称（Table 6） | 实现变体 key | 关闭的部分 |
+|---|---|---|
+| Text-level RRF | `-no-text-rrf` | 文本层 RRF |
+| Graph-level re-ranking | `-no-graph-rerank` | 图谱结构—语义重排序 |
+| Semantic-driven graph retrieval | `-no-semantic-graph` | 语义驱动图检索 |
+| Entity-driven graph retrieval | `-no-entity-graph` | 实体驱动图检索 |
+| Evidence-grounded prompt | `-no-evidence-prompt` | 证据驱动提示模板 |
+| Dynamic few-shot examples | `-no-fewshot` | 动态 Few-shot |
+| Task-adaptive response organization | `-no-diag-constraints` | 提示词中的「当前任务的组织要求」段（`TASK_INSTRUCTIONS_CONCISE`） |
+
+`-no-diag-constraints` 虽沿用旧名，实际实现是删除
+`build_evidence_prompt()` 生成的 `【当前任务的组织要求】` 段，即按题型组织
+回答的指令，与论文 Table 6 的 Task-adaptive response organization 一致，
+并不存在独立的“诊断约束”模块。修改该变体的实现会使消融结果失去对应关系，
+因此本轮核对只更正文档名称，不改动代码行为。
 
 ### 7.2 完整对比运行
 
 ```bash
-python run_eval_resumable.py --variant full --provider deepseek
-python run_all_variants.py --provider deepseek
-python make_final_table.py
+python run_eval_resumable.py --variant full --provider deepseek-v4-flash-0731
+python run_all_variants.py --provider deepseek-v4-flash-0731
+python make_final_table.py --provider deepseek-v4-flash-0731
 ```
+
+论文使用的生成模型为 DeepSeek-V4-Flash-0731；跨模型对比使用
+`--provider shennong-v4.0` 与 `--provider qwen3.7-plus`。旧版
+`--provider deepseek`（`deepseek-chat`）仅为兼容保留，不是论文报告的结果。
 
 `run_all_variants.py` 串行运行完整模型、7 个消融和 8 个问答基线，共 16 个
 变体；`make_final_table.py` 读取 `qa_summary_v2_*.json` 并打印对比表/消融表，
 不写出新的结果文件。
 
-`run_all_variants.py` 当前通过
-`CDPKG/.venv-re/Scripts/python.exe` 启动子进程（Windows 路径）。若该解释器
-不存在，请改用当前 Python 逐个运行：
+`run_all_variants.py` 优先使用
+`CDPKG/.venv-re/Scripts/python.exe`（原实验环境）启动子进程；该解释器不存在
+时回退到当前 Python。也可以逐个运行：
 
 ```bash
-python run_eval_resumable.py --variant <variant> --provider deepseek
+python run_eval_resumable.py --variant <variant> --provider deepseek-v4-flash-0731
 ```
 
 ### 7.3 参数敏感性
@@ -400,9 +423,8 @@ python generate_qa_test.py
 - 每条包含问题、参考答案、`gold_pest`、`gold_evidence_ids`、
   `gold_evidence_texts`、`gold_graph_evidence`、`derived_relations`、
   `review_status` 等字段。
-- **这些是自动生成的候选数据，当前 `review_status` 均为 `pending`。**
-  脚本不会自动把状态改成 `approved`；人工审核需另行完成。仓库没有附带
-  已批准的最终 benchmark。
+- **生成器写出的 `review_status` 一律为 `pending`**，脚本不会把状态改成
+  `approved`；人工审核需在脚本之外完成。
 
 ### 8.2 180 条 Few-shot 候选
 
@@ -430,11 +452,12 @@ python generate_fewshot_pool.py --per_task 30
 
 - 索引、QA/few-shot 文件、社区摘要、预测和结果均未随仓库提供；需在本地
   准备输入数据与模型后重新生成。
-- 自动生成的 QA/few-shot 数据是 `pending` 候选，不是人工审核完成的 gold
-  benchmark；本目录不声称已完成该审核。
+- 生成器写出的 QA/few-shot 数据均为 `pending` 候选，脚本不会自动改为
+  `approved`；人工审核需在脚本之外完成。
 - `generate_fewshot_pool.py --semantic_audit` 依赖仓库未提供的
   `evidence_prompting_v3.py`。
-- `run_all_variants.py` 的子进程解释器路径是 Windows `.venv-re` 路径。
+- `run_all_variants.py` 优先使用 Windows `.venv-re` 解释器，缺失时回退到当前
+  解释器。
 - `entity_top_k` 当前未被实体图检索消费（见第 2.3 节）。
 - `table3_graph_metrics.py` 需要社区/摘要文件，否则会在加载阶段失败。
 - 旧索引若没有 segment 级 `meta.segment_id`，`3_evaluate.py` 会提示先重建

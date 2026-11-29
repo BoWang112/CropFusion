@@ -2,9 +2,13 @@
 """
 prepare_data.py —— 2Wiki 数据准备
 =================================
-- 从 development split 按 type 分层抽样测试样本（每类 TEST_PER_TYPE 条，seed=42）
+- 从 development split 按 type 分层抽样测试样本（默认每类 TEST_PER_TYPE=25 条，
+  即论文使用的 100 条，seed=42）
 - 从 train split 独立抽样 40 条 few-shot 池（每类 10，seed=42）
 - 保存 sample.jsonl / sample_ids.json / fewshot_pool.jsonl
+
+`--per_type` 可覆盖每类测试样本数；早期探索性实验使用过 100（共 400 条），
+该配置不是论文报告的数据规模。默认值与 sample_ids.json 逐位一致。
 
 禁止数据泄漏：answer/supporting_facts/evidences/type 字段保留在原文件，
 但检索与生成过程不读它们（本脚本只做抽样与序列化）。
@@ -13,6 +17,7 @@ import sys
 import os
 import json
 import random
+import argparse
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import (DATA, SAMPLE_FILE, IDS_FILE, FEWSHOT_FILE,
@@ -67,6 +72,15 @@ def serialize_row(r):
 
 
 def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument('--per_type', type=int, default=TEST_PER_TYPE,
+                    help=f'每类测试样本数（默认 {TEST_PER_TYPE}，即论文的 100 条；'
+                         '早期探索性实验使用 100，共 400 条）')
+    args = ap.parse_args()
+    per_type = args.per_type
+    if per_type <= 0:
+        raise ValueError('--per_type 必须 > 0')
+
     print('加载数据...')
     val = load_parquet(VAL_PARQUET)
     train = load_parquet(TRAIN_PARQUET)
@@ -87,9 +101,9 @@ def main():
     sample = []
     for t in TEST_TYPES:
         pool = val_g.get(t, [])
-        if len(pool) < TEST_PER_TYPE:
-            raise RuntimeError(f'type {t} 在 val 中仅 {len(pool)} 条，不足 {TEST_PER_TYPE}')
-        chosen = rng.sample(pool, TEST_PER_TYPE)
+        if len(pool) < per_type:
+            raise RuntimeError(f'type {t} 在 val 中仅 {len(pool)} 条，不足 {per_type}')
+        chosen = rng.sample(pool, per_type)
         sample.extend(chosen)
     # 固定顺序：先按 type 打散，避免同 type 连续
     rng.shuffle(sample)
@@ -132,11 +146,11 @@ def main():
     fs_q = {r['question'].strip().lower() for r in fs}
     assert not (sample_q & fs_q), '测试集与 few-shot 池存在问题文本重叠！'
     # 固定分层抽样数量校验
-    assert len(sample) == len(TEST_TYPES) * TEST_PER_TYPE, \
-        f'测试集应为 {len(TEST_TYPES) * TEST_PER_TYPE} 条，实际 {len(sample)}'
+    assert len(sample) == len(TEST_TYPES) * per_type, \
+        f'测试集应为 {len(TEST_TYPES) * per_type} 条，实际 {len(sample)}'
     assert len(fs) == len(TEST_TYPES) * FEWSHOT_PER_TYPE, \
         f'few-shot 应为 {len(TEST_TYPES) * FEWSHOT_PER_TYPE} 条，实际 {len(fs)}'
-    assert all(st[t] == TEST_PER_TYPE for t in TEST_TYPES), \
+    assert all(st[t] == per_type for t in TEST_TYPES), \
         f'测试集类型分布不均衡：{dict(st)}'
     assert all(ft[t] == FEWSHOT_PER_TYPE for t in TEST_TYPES), \
         f'few-shot 类型分布不均衡：{dict(ft)}'

@@ -40,8 +40,9 @@ from config import EVAL_VARIANTS, EVALUATION_PIPELINE_VERSION  # noqa: E402
 
 VARIANT = 'full'   # 由 --variant 覆盖（进度/结果文件按变体隔离）
 SUBSET = 0         # 由 --subset 覆盖（快速验证用）
-PROVIDER = 'deepseek'   # 由 --provider 覆盖（shennong = 神农大模型）
+PROVIDER = 'deepseek-v4-flash-0731'   # 由 --provider 覆盖；论文使用的默认生成模型
 DATASET = 'local'   # 由 --dataset 覆盖（local=480题, global=全局聚合题）
+ALLOW_MOCK = False  # 由 --allow-mock 覆盖；正式实验禁止模拟输出
 CHUNK = 20   # 每 20 条落盘一次
 # 新版评测流程版本号：进度/汇总文件带 v2 前缀，避免旧缓存（旧提示词/单次生成/
 # 真实任务标签）导致新流程被直接跳过。
@@ -238,7 +239,9 @@ def build_variant_prompt(question, task, text_ev, graph_ev, selector, variant):
     - 提示侧消融：
         -no-evidence-prompt : 移除证据驱动提示（仅拼接证据到问题，基础 RAG 提示）
         -no-fewshot         : 移除动态少样本示例
-        -no-diag-constraints: 移除结构化诊断要求（仅保留任务与证据）
+        -no-diag-constraints: 移除「当前任务的组织要求」段（论文 Table 6 的
+                              Task-adaptive response organization；变体 key 为
+                              历史命名，保持不变）
     - ours-retrieval：检索 + concise 输出规则（无证据驱动模板/fewshot/诊断约束），
       提示结构与 zero-shot 对齐，隔离"纯检索"贡献。
     - 其他变体走标准 build_prompt_with_dynamic_fewshot。
@@ -284,7 +287,8 @@ def build_variant_prompt(question, task, text_ev, graph_ev, selector, variant):
         parts.append("请根据以上信息回答。")
         return "\n\n".join(parts)
 
-    # 移除诊断约束：构建提示但把任务指令换成空（只保留任务+证据）
+    # 移除任务自适应组织要求：构建提示但删除「当前任务的组织要求」段
+    # （TASK_INSTRUCTIONS_CONCISE），只保留任务说明与证据。
     if variant == '-no-diag-constraints':
         from modules.prompts import build_evidence_prompt
         prompt = build_evidence_prompt(
@@ -344,6 +348,14 @@ def main():
     print(f'总 {len(qas)} 条，待评测 {len(todo)} 条（dataset={DATASET}）')
 
     retriever, kg, store, llm = load_pipeline()
+    if llm.mock_mode and not ALLOW_MOCK:
+        raise SystemExit(
+            f'provider={PROVIDER!r} 未配置有效的 API Key，LLMClient 将进入模拟模式。\n'
+            '正式实验禁止使用模拟输出：请设置对应 provider 的 API Key 与模型 ID，'
+            '或显式传入 --allow-mock 仅做链路调试。')
+    if llm.mock_mode:
+        print('⚠ 已显式启用模拟 LLM（--allow-mock），输出仅用于链路验证，'
+              '不是有效实验结果。', flush=True)
     selector = build_fewshot_selector()
     # GraphRAG 变体加载引擎
     engine = None
@@ -516,15 +528,20 @@ if __name__ == '__main__':
                     help='检索/提示变体（消融/基线/图RAG方法）')
     ap.add_argument('--subset', type=int, default=0,
                     help='仅评测前 N 条（0=全部），用于快速验证')
-    ap.add_argument('--provider', default='deepseek',
+    ap.add_argument('--provider', default='deepseek-v4-flash-0731',
                     choices=sorted(LLM_PROVIDERS),
-                    help='LLM provider（模型 ID 由对应环境变量传入）')
+                    help='LLM provider；论文默认 DeepSeek-V4-Flash-0731，'
+                         '跨模型对比用 shennong-v4.0 / qwen3.7-plus')
     ap.add_argument('--dataset', default='local',
                     choices=['local', 'global'],
                     help='评测数据集：local=qa_test.json(480), global=qa_global.json')
+    ap.add_argument('--allow-mock', action='store_true',
+                    help='允许在未配置 API Key 时使用模拟生成（仅用于调试，'
+                         '输出不是有效实验结果）')
     args = ap.parse_args()
     VARIANT = args.variant
     SUBSET = args.subset
     PROVIDER = args.provider
     DATASET = args.dataset
+    ALLOW_MOCK = args.allow_mock
     main()

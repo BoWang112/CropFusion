@@ -7,14 +7,15 @@ BGE 模型、480 条 QA 集或 2048-token 生成参数。
 
 | 项目 | 本目录 | 农业主系统 |
 |---|---|---|
-| 数据 | 2WikiMultiHopQA，400 条测试 + 40 条 few-shot | 480 条自动候选 QA + 180 条 few-shot |
+| 数据 | 2WikiMultiHopQA，100 条测试（每类 25）+ 40 条 few-shot | 480 条 QA 候选 + 180 条 few-shot |
 | 文本单元 | 英文句子 | 中文 segment 片段 |
 | 嵌入 | BGE-base-en-v1.5（768 维） | BGE-large-zh |
 | 图 | 每个问题独立的 article mention 图，无关系标签 | 27 实体 / 20 关系 MultiDiGraph |
 | 生成 | `deepseek-chat`，max_tokens=64 | 可切换 provider，max_tokens=2048 |
 | 指标 | Answer EM / F1，分任务，token/延迟，bootstrap | P@3/R@3/F1@3/NDCG@3 与 BLEU/ROUGE/BERTScore |
 
-> 原始 parquet、处理后的语料、嵌入、预测、缓存和结果表均不随仓库提供。
+> 原始 parquet、处理后的语料、嵌入、图缓存、预测、结果表和 LLM 缓存均不随
+> 仓库提供；仓库只提供代码与使用方法。
 
 ---
 
@@ -25,7 +26,7 @@ BGE 模型、480 条 QA 集或 2048-token 生成参数。
 | 配置 | 值 |
 |---|---:|
 | 测试类型 | `comparison`, `inference`, `compositional`, `bridge-comparison` |
-| `TEST_PER_TYPE` | 100（共 400 条） |
+| `TEST_PER_TYPE` | 25（共 100 条，与论文一致） |
 | `FEWSHOT_PER_TYPE` | 10（共 40 条） |
 | 随机种子 | 42 |
 | 测试来源 | development split |
@@ -54,11 +55,16 @@ python download_data.py
 python prepare_data.py
 ```
 
-- 从 development split 按 4 个 type 各抽取 100 条，共 400 条；
+- 从 development split 按 4 个 type 各抽取 25 条，共 100 条；
 - 从 train split 按 4 个 type 各抽取 10 条，共 40 条 few-shot；
 - 固定 seed=42，输出 `sample.jsonl`、`sample_ids.json`、
   `fewshot_pool.jsonl`；
 - 校验测试集与 few-shot 的 id/问题文本不重叠。
+
+> `prepare_data.py` 的默认设置（`TEST_PER_TYPE=25`、`seed=42`）即论文报告的
+> 抽样配置；早期探索性实验使用的 400 条配置（每类 100 条）可用
+> `python prepare_data.py --per_type 100` 重新生成，但不是论文报告的数据规模；
+> `validate_protocol.py` 会按 100 条标准报错。
 
 ### 1.3 文本索引
 
@@ -118,12 +124,39 @@ embedding、BM25、LLM、证据预算和输出格式。
 | 6 | G-Retriever | 问题感知节点 embedding 打分 → Top-5 锚点 → 2-hop BFS |
 | 7 | PathRAG | 实体+语义锚点 → 2-hop 路径枚举/打分/去重 → Top-5 路径 |
 | 8 | SG-RAG | 实体+语义候选 → 查询条件词匹配 → Top-5 子图 |
-| 9 | Ours-Full | Dense+BM25 RRF + 语义/实体图检索 + 图重排序 + 动态 Few-shot + 三次生成一致性 |
+| 9 | Ours-Full | `run_ours_ablation.py --variant pure_graph8_fs_type`：实体锚点强制 + 语义排序 + 2-hop 展开 + 8 个图节点证据 + 按题型动态 Few-shot |
+
+> **Ours-Full 的实际来源。** 2Wiki 实验中的 `Ours-Full` 行由
+> `run_ours_ablation.py --variant pure_graph8_fs_type` 产生，`evaluate.py` 的
+> `Ours-Full` 行读取 `outputs/predictions/pure_graph8_fs_type.jsonl`。
+> `run_method.py` 中的 `ours_full` 是另一套较早的四路检索配置，仅保留作对比，
+> **不是** Ours-Full 对应的实现。
 
 `run_ours_ablation.py` 另含 15 个独立消融/变体（如 `anchor_retain`、
-`pure_graph8_fs_type` 等），不属于上述 9 个主方法。
+`pure_graph8_fs_type` 等），其中只有 `pure_graph8_fs_type` 对应论文的
+Ours-Full，其余不属于上述 9 个主方法。
 
-### 2.1 共享协议
+### 2.1 Ours-Full 细节
+
+论文的 Ours-Full 由 `run_ours_ablation.py --variant pure_graph8_fs_type`
+实现（`run_variant()` 中该变体分支）：
+
+1. 同时构造 Dense 与 BM25 文本检索列表，但本变体的证据池只使用图谱证据
+   （`pure_graph8` 系列不拼接文本句子）；
+2. 锚点 = 显式实体锚点 + 语义锚点（问题向量 vs 节点向量 Top-5）；
+3. 2-hop BFS 展开候选节点；
+4. 候选节点按语义分数（问题向量与节点 embedding 的余弦）降序，显式实体锚点
+   强制保留在最前，取前 8 个节点；
+5. 每个节点线性化为 `[Graph: title links to ...] + 节点段落`，按 8 units /
+   1500 tokens 预算截断后作为证据；
+6. 用问题文本规则预测题型，从 40 条 few-shot 池中取同题型 Top-3；
+7. 单次生成（`max_tokens=64`）。
+
+对照：`run_method.py --method ours_full` 是另一套配置（Dense+BM25 RRF 文本
+证据 + 语义/实体图锚点 + 图重排序 + 跨题型 Top-3 few-shot + 三次生成一致性），
+不作为 Ours-Full 的实现。
+
+### 2.2 共享协议
 
 | 参数 | 值 |
 |---|---:|
@@ -133,26 +166,11 @@ embedding、BM25、LLM、证据预算和输出格式。
 | 语义锚点数 | 5 |
 | 图扩展跳数 | 2 |
 | Few-shot Top-K | 3（仅 Ours-Full 使用） |
-| 图证据 Top-K | 5 |
+| 图证据 Top-K | 5（`pure_graph8_fs_type` 取 8 个图节点） |
 | 证据预算 | ≤ 8 units，≤ 1500 tokens |
 | LLM | `deepseek-chat` |
 | Temperature / top_p / max_tokens | 0.2 / 0.9 / 64 |
-| 文本/结构图重排序权重（Ours） | 0.5 / 0.5 |
-
-### 2.2 Ours-Full 细节
-
-1. Dense + BM25 用 RRF 融合；
-2. 语义锚点（问题向量 vs 节点向量）与显式实体锚点合并；
-3. 2-hop BFS 得到候选节点；
-4. 对候选节点计算：
-   - 语义分数：问题向量与节点 embedding 的余弦；
-   - 结构分数：候选子图内以该节点为根的有效有向路径长度倒数均值；
-   - `graph_score = 0.5 × semantic + 0.5 × structural`；
-5. 取 Top-5 图节点/路径证据，与 RRF 文本证据一起按 8 units / 1500 tokens
-   预算截断；
-6. 从 40 条 few-shot 池中按问题 embedding 选 Top-3；
-7. Ours-Full 使用三次独立生成 + 答案一致性投票 + 证据覆盖度选择；
-   其余 8 个方法为单次生成。
+| 文本/结构图重排序权重（`run_method.py` 的 Ours） | 0.5 / 0.5 |
 
 ---
 
@@ -175,14 +193,15 @@ python validate_protocol.py
 # 2. 单方法冒烟测试（--limit 2）
 python run_method.py --method hybrid_rag --limit 2
 
-# 3. 九种方法全量运行（可断点续跑）
+# 3. 基线方法全量运行（可断点续跑）
 python run_all.py
 
 # 4. 只跑某个方法
 python run_method.py --method ours_full
 python run_all.py --method pathrag
 
-# 5. 消融/变体（--variant 必填）
+# 5. Ours-Full 与消融/变体（--variant 必填）
+#    论文 Ours-Full = pure_graph8_fs_type，需在 evaluate.py 之前运行
 python run_ours_ablation.py --variant pure_graph8_fs_type
 
 # 6. 评价与置信区间
@@ -218,13 +237,16 @@ python summary.py
 ├── g_retriever.jsonl
 ├── pathrag.jsonl
 ├── sg_rag.jsonl
-├── ours_full.jsonl
+├── pure_graph8_fs_type.jsonl   # 论文 Ours-Full
 └── <ablation_variant>.jsonl
 ```
 
 每条记录包含 `id/method/question/gold_answer/gold_type/prediction/
-retrieved_evidence/input_tokens/output_tokens/latency_sec`；Ours-Full 还保存
-三次生成、投票、覆盖度和选中下标等 `generation` 审计字段。
+retrieved_evidence/input_tokens/output_tokens/latency_sec`。`run_method.py`
+的 `ours_full` 额外保存三次生成、投票、覆盖度和选中下标等 `generation`
+审计字段；`pure_graph8_fs_type` 为单次生成，不含这些字段。
+
+预测文件、结果表和 LLM 缓存均不随仓库提供。
 
 ### 4.2 评价
 
@@ -258,8 +280,8 @@ python summary.py
 
 ### 4.4 可选绘图
 
-`plot_results.py` 需要一张包含 `Overall` 和 `Task-wise` 两个 sheet 的
-外部 xlsx；仓库未提供该工作簿。若已有结果表：
+`plot_results.py` 需要一张包含 `Overall` 和 `Task-wise` 两个 sheet 的外部
+xlsx；仓库未提供该工作簿。若已有结果表：
 
 ```bash
 python plot_results.py --xlsx /path/to/results.xlsx --out /path/to/charts
@@ -269,14 +291,18 @@ python plot_results.py --xlsx /path/to/results.xlsx --out /path/to/charts
 
 ## 5. 已知限制
 
-- 2Wiki 的原始数据、处理后的 sample/graph/embedding、预测、缓存和结果表
-  均未随仓库提供；`download_data.py` 只负责从公开镜像下载原始 parquet，
-  后续文件需要按顺序运行脚本生成。
-- `run_method.py`/`run_all.py` 的生成需要有效 API Key；没有农业主系统那样
-  的模拟 LLM 降级。
+- 2Wiki 的原始 parquet、处理后的 sentence/graph/embedding、预测、结果表和
+  LLM 缓存均不随仓库提供；`download_data.py` 只负责从公开镜像下载原始
+  parquet，后续文件需要按顺序运行脚本生成。
+- `run_method.py`/`run_all.py`/`run_ours_ablation.py` 的生成需要有效 API Key；
+  没有农业主系统那样的模拟 LLM 降级。
 - `bootstrap.py` 和 `summary.py` 直接读取全部 9 个预测文件，缺少文件会失败。
 - 2Wiki 图是 article mention 图，没有农业 KG 的关系类型；结构分数不能与
   主系统的 MultiDiGraph 路径紧凑性逐项等同。
-- `run_ours_ablation.py` 是探索性变体集合，不应与主系统 README 中的七项
-  消融混为一谈。
-- 本目录不声明完整复现了论文结果，也不在文档中写入任何未经验证的指标。
+- `run_ours_ablation.py` 是探索性变体集合，只有 `pure_graph8_fs_type` 对应
+  论文的 Ours-Full；其余变体不应与主系统 README 中的七项消融混为一谈。
+- 论文 4.3.4 节描述的是本系统共享的检索参数（Top-20 文本候选、2-hop、
+  RRF k=60、0.5/0.5 图重排序）；`pure_graph8_fs_type` 变体在共享协议之上
+  只使用图谱证据和语义排序。复现时请以代码路径为准。
+- 论文未单独说明 2Wiki 实验使用的生成模型；本目录按原始实验记录保留
+  `common.py` 中的 `LLM_MODEL = 'deepseek-chat'`，未作改动。

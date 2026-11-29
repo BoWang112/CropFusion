@@ -36,9 +36,11 @@ VAL_PARQUET = os.path.join(DATA, 'validation.parquet')
 TRAIN_PARQUET = os.path.join(DATA, 'train_0.parquet')
 
 # ---------- 固定实验参数 ----------
+# 论文使用的测试规模：每类 25 条，共 100 条（seed=42）。
+# 早期探索性实验曾使用 TEST_PER_TYPE=100（共 400 条），不是论文报告的配置。
 RANDOM_SEED = 42
 TEST_TYPES = ['comparison', 'inference', 'compositional', 'bridge-comparison']
-TEST_PER_TYPE = 100
+TEST_PER_TYPE = 25
 FEWSHOT_PER_TYPE = 10
 
 # 检索参数
