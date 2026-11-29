@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-run_eval_zeroshot.py —— DeepSeek 零样本直接回答基线（无检索）
+run_eval_zeroshot.py —— 零样本直接回答基线（无检索，论文中的 LLM-No Retrieval）
 ================================================================
 与 run_eval_resumable.py 的 full 变体对齐，唯一区别是提示词不含任何检索证据
 （无文本证据、无图谱证据、无少样本），验证"检索系统相对裸 LLM 的贡献"。
@@ -9,10 +9,11 @@ run_eval_zeroshot.py —— DeepSeek 零样本直接回答基线（无检索）
 - 任务类型：由 modules/task_classifier.py 从问题文本自动判断，
   不读取 qa['task']（测试集真实任务标签）
 - 指标：与 run_eval_resumable.py 完全一致（BLEU-1/2/4、ROUGE-1/2/L、BERTScore）
-- 进度文件：data/results/qa_progress_zeroshot_v2.json（新版缓存，避免旧结果跳过）
+- 进度文件：data/results/qa_progress_zeroshot_v2[_<provider>].json
+- 生成模型：默认 DeepSeek-V4-Flash-0731，可用 --provider 切换
 
 用法：
-  .venv-re/Scripts/python.exe -X utf8 run_eval_zeroshot.py [--subset N]
+  python -X utf8 run_eval_zeroshot.py [--subset N] [--provider deepseek-v4-flash-0731]
 """
 import os
 import sys
@@ -28,9 +29,24 @@ from modules.llm import LLMClient  # noqa: E402
 
 CHUNK = 20
 CACHE_VERSION = 'v2'
-PROVIDER = 'deepseek'
-PROGRESS = os.path.join(RESULT_DIR, f'qa_progress_zeroshot_{CACHE_VERSION}.json')
-SUMMARY = os.path.join(RESULT_DIR, f'qa_summary_zeroshot_{CACHE_VERSION}.json')
+PROVIDER = 'deepseek-v4-flash-0731'   # 由 --provider 覆盖；论文使用的默认生成模型
+ALLOW_MOCK = False                    # 由 --allow-mock 覆盖；正式实验禁止模拟输出
+
+
+def _provider_tag():
+    return '' if PROVIDER == 'deepseek' else f'_{PROVIDER}'
+
+
+def progress_path():
+    return os.path.join(
+        RESULT_DIR,
+        f'qa_progress_zeroshot_{CACHE_VERSION}{_provider_tag()}.json')
+
+
+def summary_path():
+    return os.path.join(
+        RESULT_DIR,
+        f'qa_summary_zeroshot_{CACHE_VERSION}{_provider_tag()}.json')
 
 
 # ---------- 指标（与 run_eval_resumable.py 保持一致） ----------
@@ -112,8 +128,8 @@ def build_zeroshot_prompt(question, task):
 def main():
     os.makedirs(RESULT_DIR, exist_ok=True)
     done = {}
-    if os.path.exists(PROGRESS):
-        with open(PROGRESS, encoding='utf-8') as f:
+    if os.path.exists(progress_path()):
+        with open(progress_path(), encoding='utf-8') as f:
             done = json.load(f)
         print(f'已恢复进度：{len(done)} 条完成')
     qas = json.load(open(EVAL_FILE, encoding='utf-8'))
@@ -123,6 +139,11 @@ def main():
     print(f'总 {len(qas)} 条，待评测 {len(todo)} 条')
 
     llm = LLMClient(get_llm_config(PROVIDER))
+    if llm.mock_mode and not ALLOW_MOCK:
+        raise SystemExit(
+            f'provider={PROVIDER!r} 未配置有效的 API Key，LLMClient 将进入模拟模式。\n'
+            '正式实验禁止使用模拟输出：请设置对应 provider 的 API Key 与模型 ID，'
+            '或显式传入 --allow-mock 仅做链路调试。')
     t_start = time.time()
     for i, qa in enumerate(todo):
         question = qa['question']
@@ -164,7 +185,7 @@ def main():
             'bertscore': None, 'gold_pest': qa.get('gold_pest'),
         }
         if (i + 1) % CHUNK == 0:
-            with open(PROGRESS, 'w', encoding='utf-8') as f:
+            with open(progress_path(), 'w', encoding='utf-8') as f:
                 json.dump(done, f, ensure_ascii=False)
             elapsed = time.time() - t_start
             per = elapsed / (i + 1)
@@ -172,7 +193,7 @@ def main():
             print(f'  已评测 {len(done)}/{len(qas)}（本次 {i+1}/{len(todo)}），'
                   f'预计剩余 {remaining:.0f} 分钟', flush=True)
 
-    with open(PROGRESS, 'w', encoding='utf-8') as f:
+    with open(progress_path(), 'w', encoding='utf-8') as f:
         json.dump(done, f, ensure_ascii=False)
 
     if not done:
@@ -187,7 +208,7 @@ def main():
     bf_scores = compute_bertscore_batch(refs, answers)
     for (_q, v), bf in zip(items, bf_scores):
         v['bertscore'] = bf
-    with open(PROGRESS, 'w', encoding='utf-8') as f:
+    with open(progress_path(), 'w', encoding='utf-8') as f:
         json.dump(done, f, ensure_ascii=False)
 
     import statistics
@@ -198,7 +219,7 @@ def main():
         'rouge1': m('rouge1'), 'rouge2': m('rouge2'), 'rouge_l': m('rouge'),
         'bertscore': m('bertscore'),
     }
-    with open(SUMMARY, 'w', encoding='utf-8') as f:
+    with open(summary_path(), 'w', encoding='utf-8') as f:
         json.dump(summary, f, ensure_ascii=False, indent=1)
     print('=' * 60)
     print(f'零样本评测完成 (n={summary["n"]})')
@@ -210,10 +231,13 @@ if __name__ == '__main__':
     import argparse
     ap = argparse.ArgumentParser()
     ap.add_argument('--subset', type=int, default=0, help='仅评测前 N 条（0=全部）')
-    ap.add_argument('--provider', default='deepseek',
+    ap.add_argument('--provider', default='deepseek-v4-flash-0731',
                     choices=sorted(LLM_PROVIDERS),
-                    help='LLM provider（模型 ID 由对应环境变量传入）')
+                    help='LLM provider；论文默认 DeepSeek-V4-Flash-0731')
+    ap.add_argument('--allow-mock', action='store_true',
+                    help='允许在未配置 API Key 时使用模拟生成（仅调试，非有效结果）')
     args = ap.parse_args()
     SUBSET = args.subset
     PROVIDER = args.provider
+    ALLOW_MOCK = args.allow_mock
     main()

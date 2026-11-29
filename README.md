@@ -196,6 +196,7 @@ CropFusion/
 │       ├── 3_evaluate.py
 │       ├── run_eval_resumable.py
 │       ├── run_all_variants.py
+│       ├── run_eval_zeroshot.py
 │       ├── make_final_table.py
 │       ├── param_sweep_retrieval.py
 │       ├── param_sweep_gen.py
@@ -440,8 +441,11 @@ python 3_evaluate.py --metrics qa --subset 20 --provider deepseek-v4-flash-0731
 # The paper uses DeepSeek-V4-Flash-0731; use shennong-v4.0 or qwen3.7-plus for Table 5.
 python run_eval_resumable.py --variant full --provider deepseek-v4-flash-0731
 
-# Run full model + seven ablations + eight QA baselines.
+# Run full model + seven ablations + eight retrieval-augmented QA baselines.
 python run_all_variants.py --provider deepseek-v4-flash-0731
+
+# LLM-No Retrieval baseline (no textual or graph evidence).
+python run_eval_zeroshot.py --provider deepseek-v4-flash-0731
 
 # Print comparison/ablation tables from the v2 summaries.
 python make_final_table.py --provider deepseek-v4-flash-0731

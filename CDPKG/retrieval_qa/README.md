@@ -351,6 +351,7 @@ data/results/qa_summary_v2_<variant>[_global][_provider].json
 ```bash
 python run_eval_resumable.py --variant full --provider deepseek-v4-flash-0731
 python run_all_variants.py --provider deepseek-v4-flash-0731
+python run_eval_zeroshot.py --provider deepseek-v4-flash-0731
 python make_final_table.py --provider deepseek-v4-flash-0731
 ```
 
@@ -358,9 +359,10 @@ python make_final_table.py --provider deepseek-v4-flash-0731
 `--provider shennong-v4.0` 与 `--provider qwen3.7-plus`。旧版
 `--provider deepseek`（`deepseek-chat`）仅为兼容保留，不是论文报告的结果。
 
-`run_all_variants.py` 串行运行完整模型、7 个消融和 8 个问答基线，共 16 个
-变体；`make_final_table.py` 读取 `qa_summary_v2_*.json` 并打印对比表/消融表，
-不写出新的结果文件。
+`run_all_variants.py` 串行运行完整模型、7 个消融和 8 个检索增强问答基线，共
+16 个变体；`run_eval_zeroshot.py` 单独运行论文 Table 4 中的 LLM-No Retrieval
+基线（提示词不含任何检索证据，其余设置与 full 一致）；`make_final_table.py`
+读取 `qa_summary_v2_*.json` 并打印对比表/消融表，不写出新的结果文件。
 
 `run_all_variants.py` 优先使用
 `CDPKG/.venv-re/Scripts/python.exe`（原实验环境）启动子进程；该解释器不存在
