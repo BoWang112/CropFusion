@@ -555,29 +555,6 @@ BGE weights.
 
 ---
 
-## Implementation notes and known limitations
-
-- The QA/few-shot generators write `review_status=pending` and never promote
-  items to `approved` automatically; manual review has to be performed outside
-  the scripts.
-- `generate_fewshot_pool.py --semantic_audit` requires an external
-  `evidence_prompting_v3.py`; the default command omits that flag.
-- `run_all_variants.py` prefers the Windows `.venv-re` child interpreter and
-  falls back to the current interpreter.
-- `table3_graph_metrics.py` needs the GraphRAG community and summary files;
-  build them first.
-- The 2Wiki graph is a mention graph with no relation labels. Its structural
-  path score uses directed mention edges and falls back to an undirected view
-  when no directed path exists.
-- The retrieval index must be rebuilt after changing the extraction data or
-  index construction code. `3_evaluate.py` warns when it detects an index
-  without segment-level `meta.segment_id`.
-- The ablated variant key `-no-diag-constraints` removes the
-  `【当前任务的组织要求】` block from the prompt, i.e. the **task-adaptive response
-  organization** ablation; it is not a separate diagnostic-reasoning module.
-
----
-
 ## License
 
 Released under the MIT License. See [LICENSE](LICENSE).
