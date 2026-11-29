@@ -7,15 +7,16 @@ Research code accompanying our paper. The repository contains two related but
 
 | System | Directory | Purpose | Evaluation data |
 |---|---|---|---|
-| Agricultural main system | `CDPKG/` | Crop disease/pest knowledge extraction, knowledge-graph construction, multi-view retrieval and evidence-grounded QA | QA and few-shot files expected under `CDPKG/retrieval_qa/data/` (see that README) |
-| 2WikiMultiHopQA external validation | `2wiki/` | A separate adaptation of retrieval/QA methods to an English multi-hop benchmark | Samples selected by `2wiki/experiments/2wiki/prepare_data.py` |
+| Agricultural main system | `CDPKG/` | Crop disease/pest knowledge extraction, knowledge-graph construction, multi-view retrieval and evidence-grounded QA | Six example QA and six example few-shot items under `CDPKG/retrieval_qa/data/examples/`; full sets are not included |
+| 2WikiMultiHopQA external validation | `2wiki/` | A separate adaptation of retrieval/QA methods to an English multi-hop benchmark | `2wiki/data/sample.jsonl`, `sample_ids.json` and `fewshot_pool.jsonl` (public dataset samples) |
 
-> **Scope of this repository.** Only source code and the documentation of how to
-> run it are included. Knowledge bases, raw and processed datasets, annotation
-> data, generated QA/few-shot files, experimental results, fine-tuned
-> checkpoints, embedding models, indexes and caches are **not tracked**. The
-> scripts can process these files when supplied, but they do not recreate
-> missing source data or trained weights by themselves.
+> **Scope of this repository.** Source code and usage documentation, a small
+> example of the agricultural data, and the public 2WikiMultiHopQA samples used
+> in the evaluation are included. The full agricultural datasets and knowledge
+> base, annotation data, generated QA/few-shot files, experimental results,
+> fine-tuned checkpoints, embedding models, indexes and caches are **not
+> tracked**. The scripts can process these files when supplied, but they do not
+> recreate missing source data or trained weights by themselves.
 >
 > The generator scripts write `review_status=pending` and never promote items to
 > `approved` automatically.
@@ -188,6 +189,7 @@ CropFusion/
 │   ├── build_kg_29x20.py
 │   ├── 命名实体识别/                 # RoBERTa-BiLSTM-CRF training
 │   ├── 关系抽取/                     # RoBERTa-CoPET-CasRel training/evaluation
+│   ├── results_merged/kg_27x20/examples/  # KG example: 60 nodes / 80 relations
 │   └── retrieval_qa/
 │       ├── README.md
 │       ├── config.py
@@ -206,6 +208,7 @@ CropFusion/
 │       ├── generate_global_qa.py
 │       ├── build_communities.py
 │       ├── build_summaries.py
+│       ├── data/examples/           # 6 QA + 6 few-shot examples
 │       ├── modules/
 │       │   ├── kg.py
 │       │   ├── retriever.py
@@ -223,6 +226,10 @@ CropFusion/
 │           └── summarize.py
 └── 2wiki/
     ├── README.md
+    ├── data/
+    │   ├── sample.jsonl          # test questions (public 2WikiMultiHopQA)
+    │   ├── sample_ids.json
+    │   └── fewshot_pool.jsonl    # few-shot questions
     └── experiments/2wiki/
         ├── common.py
         ├── download_data.py
@@ -239,7 +246,8 @@ CropFusion/
         └── plot_results.py
 ```
 
-Data, model weights, indexes, caches and outputs are intentionally absent.
+Data, model weights, indexes, caches and outputs are intentionally absent; only
+the small data examples and the public 2WikiMultiHopQA samples are included.
 
 ---
 
@@ -334,9 +342,10 @@ The values below are implemented in `CDPKG/retrieval_qa/config.py` and
 
 ### Agricultural system
 
-The knowledge bases, annotation data, extraction results and KG CSVs are not
-included. Supply them in the expected schema, then run the following from
-`CDPKG/`.
+The full knowledge bases, annotation data, extraction results and KG CSVs are
+not included; a 60-node / 80-relation excerpt is provided under
+`CDPKG/results_merged/kg_27x20/examples/` to show the CSV schema. Supply the
+missing inputs in the expected schema, then run the following from `CDPKG/`.
 
 ```bash
 cd CDPKG
@@ -385,8 +394,11 @@ execution order.
 
 ### 2WikiMultiHopQA
 
-The 2Wiki raw parquet files and processed data are not included. They can be
-downloaded and rebuilt with the scripts below.
+The raw 2Wiki parquet files and the derived sentence corpus, embeddings and
+mention graphs are not included. The sampled questions used in the evaluation
+are provided in `2wiki/data/` (`sample.jsonl`, `sample_ids.json`,
+`fewshot_pool.jsonl`). The raw files and everything downstream can be rebuilt
+with the scripts below.
 
 ```bash
 cd 2wiki/experiments/2wiki
@@ -604,9 +616,11 @@ Released under the MIT License. See [LICENSE](LICENSE).
   句级语料、mention 图、BGE-base-en 嵌入、证据预算和生成参数，不能与农业
   主系统的实现或参数混为一谈。
 
-仓库只提供源代码与使用说明。知识库、原始与处理后的数据、标注数据、生成的
-QA/few-shot 文件、实验结果、微调权重、嵌入模型、索引和缓存均未随仓库提供；
-请按各子目录 README 准备所需输入。
+仓库提供源代码、使用说明、农业数据的少量示例（6 条 QA、6 条 few-shot、
+60 节点 / 80 关系的图谱片段），以及论文使用的公开数据集 2WikiMultiHopQA
+样本（100 条测试样本与 40 条 few-shot）。完整的农业数据集、知识库、标注数据、
+生成的 QA/few-shot 文件、实验结果、微调权重、嵌入模型、索引和缓存均未随
+仓库提供；请按各子目录 README 准备所需输入。
 
 问答与 few-shot 生成脚本统一写出 `review_status=pending`，不会自动改写为
 `approved`，人工审核需在脚本之外完成。论文使用的生成模型为

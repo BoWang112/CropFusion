@@ -14,8 +14,10 @@ BGE 模型、480 条 QA 集或 2048-token 生成参数。
 | 生成 | `deepseek-chat`，max_tokens=64 | 可切换 provider，max_tokens=2048 |
 | 指标 | Answer EM / F1，分任务，token/延迟，bootstrap | P@3/R@3/F1@3/NDCG@3 与 BLEU/ROUGE/BERTScore |
 
-> 原始 parquet、处理后的语料、嵌入、图缓存、预测、结果表和 LLM 缓存均不随
-> 仓库提供；仓库只提供代码与使用方法。
+> 仓库提供代码、使用方法，以及论文使用的 2WikiMultiHopQA 样本：
+> `data/sample.jsonl`（100 条测试样本）、`data/sample_ids.json` 和
+> `data/fewshot_pool.jsonl`（40 条 few-shot）。原始 parquet、句级语料、嵌入、
+> 图缓存、预测、结果表和 LLM 缓存不随仓库提供。
 
 ---
 
@@ -62,9 +64,10 @@ python prepare_data.py
 - 校验测试集与 few-shot 的 id/问题文本不重叠。
 
 > `prepare_data.py` 的默认设置（`TEST_PER_TYPE=25`、`seed=42`）即论文报告的
-> 抽样配置；早期探索性实验使用的 400 条配置（每类 100 条）可用
-> `python prepare_data.py --per_type 100` 重新生成，但不是论文报告的数据规模；
-> `validate_protocol.py` 会按 100 条标准报错。
+> 抽样配置，输出与仓库已提供的 `data/sample.jsonl`、`data/sample_ids.json`、
+> `data/fewshot_pool.jsonl` 一致；早期探索性实验使用的 400 条配置（每类
+> 100 条）可用 `python prepare_data.py --per_type 100` 重新生成，但不是论文
+> 报告的数据规模；`validate_protocol.py` 会按 100 条标准报错。
 
 ### 1.3 文本索引
 
@@ -300,9 +303,7 @@ python plot_results.py --xlsx /path/to/results.xlsx --out /path/to/charts
 - 2Wiki 图是 article mention 图，没有农业 KG 的关系类型；结构分数不能与
   主系统的 MultiDiGraph 路径紧凑性逐项等同。
 - `run_ours_ablation.py` 是探索性变体集合，只有 `pure_graph8_fs_type` 对应
-  论文的 Ours-Full；其余变体不应与主系统 README 中的七项消融混为一谈。
-- 论文 4.3.4 节描述的是本系统共享的检索参数（Top-20 文本候选、2-hop、
-  RRF k=60、0.5/0.5 图重排序）；`pure_graph8_fs_type` 变体在共享协议之上
-  只使用图谱证据和语义排序。复现时请以代码路径为准。
-- 论文未单独说明 2Wiki 实验使用的生成模型；本目录按原始实验记录保留
-  `common.py` 中的 `LLM_MODEL = 'deepseek-chat'`，未作改动。
+  Ours-Full；其余变体不应与主系统 README 中的七项消融混为一谈。
+- `pure_graph8_fs_type` 在共享检索设置（Top-20 dense/BM25、RRF k=60、2-hop
+  扩展）之上，以实体锚点强制 + 语义排序选出 8 个图节点作为证据，并按题型
+  选取 3 条 few-shot。

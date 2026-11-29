@@ -45,17 +45,26 @@ CDPKG/关系抽取/chinese-roberta-wwm-ext/
 CDPKG/命名实体识别/checkpoint_*/
 CDPKG/关系抽取/checkpoint_*/
 
-# ==================== 原始 / 中间数据（可由脚本重建）====================
-# 2Wiki 外部验证数据
-2wiki/data/
-# 农业检索问答索引、评测集与运行记录
-CDPKG/retrieval_qa/data/
+# ==================== 原始 / 中间数据 ====================
+# 2Wiki（公开数据集）：发布论文使用的 100 条测试样本与 40 条 few-shot 池；
+# 原始 parquet、句级语料、嵌入和图缓存不发布
+2wiki/data/*
+!2wiki/data/sample.jsonl
+!2wiki/data/sample_ids.json
+!2wiki/data/fewshot_pool.jsonl
+# 农业系统（私有数据）：仅发布示例，完整 QA/few-shot 与索引不发布
+CDPKG/retrieval_qa/data/*
+!CDPKG/retrieval_qa/data/examples/
 # 知识抽取标注数据
 CDPKG/合并数据811/
 CDPKG/虫害数据/
 CDPKG/标准数据/
 CDPKG/病害标注数据/
-CDPKG/results_merged/
+# 完整知识图谱与抽取结果不发布；仅发布图谱示例
+CDPKG/results_merged/*
+!CDPKG/results_merged/kg_27x20/
+CDPKG/results_merged/kg_27x20/*
+!CDPKG/results_merged/kg_27x20/examples/
 
 # 通用数据格式
 *.parquet

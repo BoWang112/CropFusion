@@ -78,7 +78,7 @@ python 1_build_index.py
 | `pest_vec_ids.json` | `pest_vecs.npy` 与片段 ID 的对齐顺序 |
 | `tri_cache.pkl` | 三元组线性化文本的向量缓存（图重排序加速） |
 
-`data/` 被 `.gitignore` 排除；索引需要在本机重新生成。
+`data/` 下除 `examples/` 外被 `.gitignore` 排除；索引需要在本机重新生成。
 
 ### 2.3 检索参数
 
@@ -97,9 +97,9 @@ python 1_build_index.py
 | `graph_rerank_lambda` | 0.4 | 图重排序结构权重 λ |
 | `fewshot_top_k` | 3 | 动态 Few-shot 示例数 |
 
-`entity_top_k` 虽在配置和参数扫描脚本中列出，但当前
-`entity_graph_search()` 并未消费该键：实体图检索使用问题中链接到的全部
-显式实体。论文实验以实际代码路径为准。
+`entity_top_k` 是实体驱动图检索的候选锚点上限（默认 20）：`entity_graph_search()`
+先按问题中链接到的显式实体确定锚点，再截断到 top-`entity_top_k`（病虫害锚点
+优先，作物锚点补足剩余名额），与论文 4.2.1 节“返回 top 20 候选实体”一致。
 
 ---
 
@@ -429,6 +429,10 @@ GraphRAG-Global 要得到有意义的结果则需要社区摘要。
 
 ## 8. 评测数据与 Few-shot 数据
 
+仓库只发布少量示例：`data/examples/qa_test_examples.json`（六类任务各 1 条）
+与 `data/examples/fewshot_pool_examples.json`（六类任务各 1 条），字段与完整
+文件完全一致。完整数据集可按下列脚本生成，不随仓库提供。
+
 ### 8.1 480 条 QA 候选
 
 ```bash
@@ -469,15 +473,14 @@ python generate_fewshot_pool.py --per_task 30
 
 ## 9. 已知限制
 
-- 索引、QA/few-shot 文件、社区摘要、预测和结果均未随仓库提供；需在本地
-  准备输入数据与模型后重新生成。
+- 索引、完整的 QA/few-shot 文件、社区摘要、预测和结果均未随仓库提供（仅
+  提供 `data/examples/` 下的示例）；需在本地准备输入数据与模型后重新生成。
 - 生成器写出的 QA/few-shot 数据均为 `pending` 候选，脚本不会自动改为
   `approved`；人工审核需在脚本之外完成。
 - `generate_fewshot_pool.py --semantic_audit` 依赖仓库未提供的
   `evidence_prompting_v3.py`。
 - `run_all_variants.py` 优先使用 Windows `.venv-re` 解释器，缺失时回退到当前
   解释器。
-- `entity_top_k` 当前未被实体图检索消费（见第 2.3 节）。
 - `table3_graph_metrics.py` 需要社区/摘要文件，否则会在加载阶段失败。
 - 旧索引若没有 segment 级 `meta.segment_id`，`3_evaluate.py` 会提示先重建
   索引；新旧索引的文本原子粒度不同，指标不可直接混用。

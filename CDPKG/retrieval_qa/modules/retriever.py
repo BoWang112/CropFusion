@@ -421,12 +421,18 @@ class Retriever:
         hop = hop or RETRIEVAL['graph_hop']
         max_len = max_len or RETRIEVAL['path_max_len']
         ents = self._extract_entities(query)
+        # 论文 4.2.1：实体驱动图检索返回 top-20 候选实体，作为图扩展锚点。
+        top_k = int(RETRIEVAL.get('entity_top_k', 20) or 20)
         # 图扩展锚点：病虫害类实体正常扩展；作物类仅沿'症状有'取症状，
         # 避免沿共享部位节点拉入无关病虫害
-        expand_anchors = [e['id'] for e in ents
-                          if e['id'] and self.kg.node_entity(e['id']) in ('病害', '虫害')]
-        crop_anchors = [e['id'] for e in ents
-                        if e['id'] and self.kg.node_entity(e['id']) == '作物']
+        expand_anchors = list(dict.fromkeys(
+            e['id'] for e in ents
+            if e['id'] and self.kg.node_entity(e['id']) in ('病害', '虫害')))
+        crop_anchors = list(dict.fromkeys(
+            e['id'] for e in ents
+            if e['id'] and self.kg.node_entity(e['id']) == '作物'))
+        expand_anchors = expand_anchors[:top_k]
+        crop_anchors = crop_anchors[:max(0, top_k - len(expand_anchors))]
         anchors = list(expand_anchors)
         candidates = []
         for a in expand_anchors:
