@@ -131,7 +131,7 @@ python 1_build_index.py
 1. 优先使用 LLM `QueryParser` 抽取实体；无 LLM 时回退字典匹配；
 2. `CropPestKG.find_node(name, entity=..., context=...)` 支持实体类型、
    上下文和别名消歧；
-3. 病虫害/害虫锚点做有向邻域扩展；作物锚点只沿 `症状有` 取症状边；
+3. 病害/虫害锚点做有向邻域扩展；作物锚点只沿 `症状有` 取症状边；
 4. 多个锚点之间调用 `paths_between()`，恢复真实关系边并生成稳定
    `path_id`；路径边加入对应候选子图，路径上的全部有效关系均保留。
 
