@@ -125,36 +125,27 @@ embedding、BM25、LLM、证据预算和输出格式。
 | 6 | G-Retriever | 问题感知节点 embedding 打分 → Top-5 锚点 → 2-hop BFS |
 | 7 | PathRAG | 实体+语义锚点 → 2-hop 路径枚举/打分/去重 → Top-5 路径 |
 | 8 | SG-RAG | 实体+语义候选 → 查询条件词匹配 → Top-5 子图 |
-| 9 | Ours-Full | `run_ours_ablation.py --variant pure_graph8_fs_type`：实体锚点强制 + 语义排序 + 2-hop 展开 + 8 个图节点证据 + 按题型动态 Few-shot |
+| 9 | Ours-Full | `run_method.py --method ours_full`：Dense+BM25+RRF + 语义/实体图检索 + 2-hop 扩展 + 0.5/0.5 图重排序 + 动态 Few-shot + 三次生成一致性 |
 
 > **Ours-Full 的实现。** `evaluate.py` 的 `Ours-Full` 行读取
-> `outputs/predictions/pure_graph8_fs_type.jsonl`，该文件由
-> `run_ours_ablation.py --variant pure_graph8_fs_type` 生成。
-> `run_method.py` 中的 `ours_full` 是另一套配置。
+> `outputs/predictions/ours_full.jsonl`，该文件由
+> `run_method.py --method ours_full`（`run_ours_full()`）生成。
 
-`run_ours_ablation.py` 另含 15 个独立消融/变体（如 `anchor_retain`、
-`pure_graph8_fs_type` 等），其中 `pure_graph8_fs_type` 对应
-Ours-Full，其余不属于上述 9 个主方法。
+`run_ours_ablation.py` 另含 15 个消融/变体（如 `anchor_retain`、
+`pure_graph8_fs_type` 等），不属于上述 9 个主方法。
 
 ### 2.1 Ours-Full 细节
 
-Ours-Full 由 `run_ours_ablation.py --variant pure_graph8_fs_type`
-实现（`run_variant()` 中该变体分支）：
+Ours-Full 由 `run_method.py` 的 `run_ours_full()` 实现：
 
-1. 同时构造 Dense 与 BM25 文本检索列表，但本变体的证据池只使用图谱证据
-   （`pure_graph8` 系列不拼接文本句子）；
-2. 锚点 = 显式实体锚点 + 语义锚点（问题向量 vs 节点向量 Top-5）；
-3. 2-hop BFS 展开候选节点；
-4. 候选节点按语义分数（问题向量与节点 embedding 的余弦）降序，显式实体锚点
-   强制保留在最前，取前 8 个节点；
-5. 每个节点线性化为 `[Graph: title links to ...] + 节点段落`，按 8 units /
-   1500 tokens 预算截断后作为证据；
-6. 用问题文本规则预测题型，从 40 条 few-shot 池中取同题型 Top-3；
-7. 单次生成（`max_tokens=64`）。
-
-对照：`run_method.py --method ours_full` 是另一套配置（Dense+BM25 RRF 文本
-证据 + 语义/实体图锚点 + 图重排序 + 跨题型 Top-3 few-shot + 三次生成一致性），
-不作为 Ours-Full 的实现。
+1. 候选文档按句切分构建文本证据库，BGE-base-en-v1.5（768 维）建立向量索引；
+2. 候选文档标题作为图节点，按标题共现构建轻量候选图；
+3. 文本侧 Dense 与 BM25 各取 Top-20，按 RRF（k=60）融合；
+4. 语义锚点（问题向量 vs 节点向量 Top-5）与显式实体锚点合并，2-hop BFS 扩展；
+5. 图重排序按 `0.5 × 语义 + 0.5 × 结构` 取 Top-5 图证据，与文本证据一起按
+   8 units / 1500 tokens 预算截断；
+6. 从 40 条 few-shot 池中按问题 embedding 取 Top-3；
+7. 三次独立生成 + 结论一致性投票 + 证据覆盖度选择。
 
 ### 2.2 共享协议
 
@@ -166,11 +157,11 @@ Ours-Full 由 `run_ours_ablation.py --variant pure_graph8_fs_type`
 | 语义锚点数 | 5 |
 | 图扩展跳数 | 2 |
 | Few-shot Top-K | 3（仅 Ours-Full 使用） |
-| 图证据 Top-K | 5（`pure_graph8_fs_type` 取 8 个图节点） |
+| 图证据 Top-K | 5 |
 | 证据预算 | ≤ 8 units，≤ 1500 tokens |
 | LLM | `deepseek-chat` |
 | Temperature / top_p / max_tokens | 0.2 / 0.9 / 64 |
-| 文本/结构图重排序权重（`run_method.py` 的 Ours） | 0.5 / 0.5 |
+| 文本/结构图重排序权重（Ours） | 0.5 / 0.5 |
 
 ---
 
@@ -200,8 +191,7 @@ python run_all.py
 python run_method.py --method ours_full
 python run_all.py --method pathrag
 
-# 5. Ours-Full 与消融/变体（--variant 必填）
-#    Ours-Full = pure_graph8_fs_type，需在 evaluate.py 之前生成
+# 5. 消融/变体（--variant 必填）
 python run_ours_ablation.py --variant pure_graph8_fs_type
 
 # 6. 评价与置信区间
@@ -237,14 +227,13 @@ python summary.py
 ├── g_retriever.jsonl
 ├── pathrag.jsonl
 ├── sg_rag.jsonl
-├── pure_graph8_fs_type.jsonl   # Ours-Full
+├── ours_full.jsonl             # Ours-Full
 └── <ablation_variant>.jsonl
 ```
 
 每条记录包含 `id/method/question/gold_answer/gold_type/prediction/
-retrieved_evidence/input_tokens/output_tokens/latency_sec`。`run_method.py`
-的 `ours_full` 额外保存三次生成、投票、覆盖度和选中下标等 `generation`
-审计字段；`pure_graph8_fs_type` 为单次生成。
+retrieved_evidence/input_tokens/output_tokens/latency_sec`。`ours_full` 额外
+保存三次生成、投票、覆盖度和选中下标等 `generation` 审计字段。
 
 
 ### 4.2 评价

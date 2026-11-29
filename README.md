@@ -497,10 +497,9 @@ python summary.py
 and `--force`.
 
 > **Ours-Full on 2Wiki.** `evaluate.py` builds the `Ours-Full` row from
-> `outputs/predictions/pure_graph8_fs_type.jsonl`, produced by
-> `run_ours_ablation.py --variant pure_graph8_fs_type`. The `ours_full` method
-> in `run_method.py` is a separate configuration. See
-> [`2wiki/README.md`](2wiki/README.md#21-ours-full-细节) for both recipes.
+> `outputs/predictions/ours_full.jsonl`, produced by
+> `run_method.py --method ours_full`. See
+> [`2wiki/README.md`](2wiki/README.md#21-ours-full-细节) for the implementation.
 
 The default `evaluate.py` tables report **Answer EM / Answer F1**, per-type
 Answer EM/F1, and token/latency statistics. The file also contains support and
