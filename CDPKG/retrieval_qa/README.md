@@ -468,21 +468,7 @@ QA 集分开。
 
 ---
 
-## 9. 已知限制
-
-- 索引、完整的 QA/few-shot 文件、社区摘要和预测文件由各脚本生成；本地需准备
-  输入数据与模型。
-- 生成器写出的 QA/few-shot 数据均为 `pending` 候选，脚本不会自动改为
-  `approved`；人工审核需在脚本之外完成。
-- `generate_fewshot_pool.py --semantic_audit` 依赖外部
-  `evidence_prompting_v3.py`。
-- `run_all_variants.py` 优先使用 Windows `.venv-re` 解释器，缺失时回退到当前
-  解释器。
-- `table3_graph_metrics.py` 需要社区/摘要文件，否则会在加载阶段失败。
-- 旧索引若没有 segment 级 `meta.segment_id`，`3_evaluate.py` 会提示先重建
-  索引；新旧索引的文本原子粒度不同，指标不可直接混用。
-
-## 10. 单元测试
+## 9. 单元测试
 
 工作目录：仓库根目录。
 

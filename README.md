@@ -9,13 +9,6 @@ The repository contains two separately implemented systems:
 | Agricultural main system | `CDPKG/` | Crop disease/pest knowledge extraction, knowledge-graph construction, multi-view retrieval and evidence-grounded QA | Six example QA and six example few-shot items under `CDPKG/retrieval_qa/data/examples/` |
 | 2WikiMultiHopQA adaptation | `2wiki/` | A separate adaptation of retrieval/QA methods to an English multi-hop benchmark | `2wiki/data/sample.jsonl`, `sample_ids.json` and `fewshot_pool.jsonl` (public dataset samples) |
 
-> The repository contains the source code, usage documentation, the data
-> examples under `CDPKG/retrieval_qa/data/examples/`, and the 2WikiMultiHopQA
-> samples under `2wiki/data/`.
->
-> The generator scripts write `review_status=pending` and never promote items to
-> `approved` automatically.
-
 ---
 
 ## Overview

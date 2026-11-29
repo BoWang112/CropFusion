@@ -285,20 +285,3 @@ xlsx。若已有结果表：
 ```bash
 python plot_results.py --xlsx /path/to/results.xlsx --out /path/to/charts
 ```
-
----
-
-## 5. 已知限制
-
-- `download_data.py` 从公开镜像下载原始 parquet；句级语料、图、嵌入和预测
-  文件由后续脚本生成。
-- `run_method.py`/`run_all.py`/`run_ours_ablation.py` 的生成需要有效 API Key；
-  本目录没有模拟 LLM 降级。
-- `bootstrap.py` 和 `summary.py` 直接读取全部 9 个预测文件，缺少文件会失败。
-- 2Wiki 图是 article mention 图，没有农业 KG 的关系类型；结构分数不能与
-  主系统的 MultiDiGraph 路径紧凑性逐项等同。
-- `run_ours_ablation.py` 有多个变体，只有 `pure_graph8_fs_type` 对应
-  Ours-Full；其余变体不应与主系统 README 中的七项消融混为一谈。
-- `pure_graph8_fs_type` 在共享检索设置（Top-20 dense/BM25、RRF k=60、2-hop
-  扩展）之上，以实体锚点强制 + 语义排序选出 8 个图节点作为证据，并按题型
-  选取 3 条 few-shot。

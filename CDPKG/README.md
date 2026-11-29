@@ -303,12 +303,3 @@ pip install -r ../requirements.txt
   [`../requirements.txt`](../requirements.txt)）；
 - NER 额外使用 `torchcrf`；RE 使用 `bert4torch`；
 - 预训练权重、微调检查点、知识库 Excel 和标注数据均需自行准备。
-
-## 8. 已知限制
-
-- 原始标注、知识库 Excel、合并数据和 checkpoint 需自行准备。
-- `resplit_datasets.py` 的外部标注目录需按上方结构提供；缺失时会直接失败。
-- `build_kg_29x20.py` 的路径和输入文件名是固定的，开始前需保证
-  `results_merged/抽取结果.json` 与两个知识库文件存在。
-- `evaluate_re.py` 的外部基线（CopyRE/SpERT/TPLinker/OneRel/纯 CasRel）
-  需要真实实现或真实预测文件，不使用模拟版本。
