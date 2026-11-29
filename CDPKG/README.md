@@ -64,7 +64,7 @@ DATA_ROOT=/path/to/annotation_root python resplit_datasets.py --out 合并数据
 ```
 
 注意：`虫害数据/` 使用相对当前工作目录的路径，因此应在 `CDPKG/` 下执行。
-原始标注数据不随仓库提供，脚本不会凭空重建这些文件。
+原始标注数据请按上述结构自行准备。
 
 输出：
 
@@ -308,8 +308,7 @@ pip install -r ../requirements.txt
 
 ## 8. 已知限制
 
-- 原始标注、知识库 Excel、合并数据和 checkpoint 均被 `.gitignore` 排除；
-  本文档不声称它们可以由仓库自动重建。
+- 原始标注、知识库 Excel、合并数据和 checkpoint 需自行准备。
 - `resplit_datasets.py` 的外部标注目录需按上方结构提供；缺失时会直接失败。
 - `build_kg_29x20.py` 的路径和输入文件名是固定的，运行前需保证
   `results_merged/抽取结果.json` 与两个知识库文件存在。

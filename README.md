@@ -12,11 +12,10 @@ Research code accompanying our paper. The repository contains two related but
 
 > **Scope of this repository.** Source code and usage documentation, a small
 > example of the agricultural data, and the public 2WikiMultiHopQA samples used
-> in the evaluation are included. The full agricultural datasets and knowledge
-> base, annotation data, generated QA/few-shot files, experimental results,
-> fine-tuned checkpoints, embedding models, indexes and caches are **not
-> tracked**. The scripts can process these files when supplied, but they do not
-> recreate missing source data or trained weights by themselves.
+> in the evaluation are included. The full agricultural dataset and knowledge
+> base, annotation data, generated QA/few-shot files, model checkpoints,
+> embedding weights, indexes, caches and result files are not included; the
+> sections below describe how to prepare and run them.
 >
 > The generator scripts write `review_status=pending` and never promote items to
 > `approved` automatically.
@@ -556,8 +555,8 @@ python -m unittest discover -s tests -p "test_multigraph_atomic_protocol.py" -v
 The tests cover MultiDiGraph relation storage, duplicate-triple provenance,
 path direction/relation variants, graph reranking metadata, unified atomic
 evidence merging, Gold matching, P/R/F1/NDCG, eight-method protocol consistency
-and downstream MultiDiGraph compatibility. They do not replace a full
-end-to-end experiment and do not require a real LLM or BGE model.
+and downstream MultiDiGraph compatibility. They run without a real LLM or BGE
+model.
 
 ---
 
@@ -595,37 +594,9 @@ end-to-end experiment and do not require a real LLM or BGE model.
   reproducibility. It removes the `【当前任务的组织要求】` block from the prompt,
   which is exactly the **task-adaptive response organization** ablation of
   Table 6; it is not a separate diagnostic-reasoning module.
-- No full experiment is run by the README commands.
 
 ---
 
 ## License
 
 Released under the MIT License. See [LICENSE](LICENSE).
-
----
-
-## 中文简介
-
-本项目为论文配套代码，包含两个**分别实现**的实验系统：
-
-- **`CDPKG/`**：农业病虫害知识抽取、27 类实体 / 20 类关系知识图谱构建、
-  三视图表示、四路检索、文本 RRF 与图谱结构—语义联合重排序，以及证据驱动
-  问答和统一原子证据评估。
-- **`2wiki/`**：在 2WikiMultiHopQA 英文多跳数据集上的适配实验，采用独立的
-  句级语料、mention 图、BGE-base-en 嵌入、证据预算和生成参数，不能与农业
-  主系统的实现或参数混为一谈。
-
-仓库提供源代码、使用说明、农业数据的少量示例（6 条 QA、6 条 few-shot、
-60 节点 / 80 关系的图谱片段），以及论文使用的公开数据集 2WikiMultiHopQA
-样本（100 条测试样本与 40 条 few-shot）。完整的农业数据集、知识库、标注数据、
-生成的 QA/few-shot 文件、实验结果、微调权重、嵌入模型、索引和缓存均未随
-仓库提供；请按各子目录 README 准备所需输入。
-
-问答与 few-shot 生成脚本统一写出 `review_status=pending`，不会自动改写为
-`approved`，人工审核需在脚本之外完成。论文使用的生成模型为
-DeepSeek-V4-Flash-0731（Shennong V4.0、Qwen3.7-Plus 用于跨模型对比），
-复现命令请使用 `--provider deepseek-v4-flash-0731`，不要沿用旧版
-`deepseek-chat`。API Key 请通过环境变量或 `CDPKG/retrieval_qa/.env` 提供，
-代码中不包含任何密钥；未配置 Key 时仅能在显式 `--allow-mock` 下进入模拟模式
-调试。

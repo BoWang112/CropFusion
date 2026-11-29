@@ -484,7 +484,6 @@ python generate_fewshot_pool.py --per_task 30
 - `table3_graph_metrics.py` 需要社区/摘要文件，否则会在加载阶段失败。
 - 旧索引若没有 segment 级 `meta.segment_id`，`3_evaluate.py` 会提示先重建
   索引；新旧索引的文本原子粒度不同，指标不可直接混用。
-- 本目录不运行完整实验，也不在文档中声明任何指标数值。
 
 ## 10. 单元测试
 
