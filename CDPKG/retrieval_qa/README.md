@@ -99,7 +99,7 @@ python 1_build_index.py
 
 `entity_top_k` 是实体驱动图检索的候选锚点上限（默认 20）：`entity_graph_search()`
 先按问题中链接到的显式实体确定锚点，再截断到 top-`entity_top_k`（病虫害锚点
-优先，作物锚点补足剩余名额），与论文 4.2.1 节“返回 top 20 候选实体”一致。
+优先，作物锚点补足剩余名额）。
 
 ---
 
@@ -163,7 +163,7 @@ RRF(d) = Σ_i 1 / (rrf_k + rank_i(d)),  rrf_k = 60
 
 取 `text_top_k=10` 条文本证据。`get_evidence()` 默认
 `use_extra_heuristics=False`，因此症状词加权、关键词目标锚点推断、目标锚点
-提升/强制保留等启发式都不参与正式评测路径；它们只在显式启用额外启发式
+提升/强制保留等启发式都不参与默认评测路径；它们只在显式启用额外启发式
 时生效。
 
 ### 4.2 图谱重排序
@@ -212,7 +212,7 @@ Score = λ × Structural + (1−λ) × Semantic,  λ = 0.4
 ### 5.2 动态 Few-shot
 
 `modules/prompts.FewShotSelector` 从 180 条示例池（六类各 30 条）中按问题
-BGE 相似度选取 `fewshot_top_k=3` 条。正式提示由
+BGE 相似度选取 `fewshot_top_k=3` 条。默认提示由
 `build_prompt_with_dynamic_fewshot()` 构造，包含角色、任务说明、文本证据、
 图谱证据、示例和输出规范。
 
@@ -228,8 +228,7 @@ BGE 相似度选取 `fewshot_top_k=3` 条。正式提示由
 4. 返回 `answer/candidates/votes/coverage/core_conclusions/selected_index`
    等审计字段。
 
-无 API Key 时 `LLMClient` 进入确定性模拟模式。模拟输出仅用于链路验证，
-不能当作真实实验结果：`run_eval_resumable.py`、`run_all_variants.py`、
+无 API Key 时 `LLMClient` 进入确定性模拟模式。模拟输出仅用于调试：`run_eval_resumable.py`、`run_all_variants.py`、
 `3_evaluate.py` 的问答路径和 `param_sweep_gen.py` 在检测到模拟模式时直接
 退出，只有显式传入 `--allow-mock` 才会继续。
 
@@ -261,9 +260,9 @@ graph_score = 1 / (60 + graph_rank)
 Precision@3、Recall@3、F1@3、NDCG@3。
 
 F1 先对全部样本汇总 Precision 和 Recall，再按
-`F1 = 2PR / (P + R)` 计算（不是逐样本 F1 的平均），与论文中的口径一致。
+`F1 = 2PR / (P + R)` 计算（不是逐样本 F1 的平均）。
 `param_sweep_retrieval.py` 直接复用本节的 `eval_retrieval_methods()` 与
-原子排序函数，因此参数敏感性分析与正式检索实验采用同一评价协议。
+原子排序函数，因此参数敏感性分析与检索评测采用同一评价协议。
 
 > 这里的 `1/(60+rank)` 是**评测排序规则**。文本检索内部的 RRF 也使用
 > `rrf_k=60`，但评测不会直接使用原始 RRF 分数。
@@ -300,7 +299,7 @@ G-Retriever, PathRAG, SG-RAG, Ours-Retrieval
 
 检索评测本身不调用生成，但实体驱动检索的查询解析会优先使用 LLM
 （`--provider` 指定的模型），无 Key 时回退字典匹配；两种解析方式的结果可能
-不同，脚本会打印警告。报告正式检索指标前请为该 provider 配置 API Key。
+不同，脚本会打印警告。运行检索评测前请为该 provider 配置 API Key。
 
 ### 6.5 问答指标
 
@@ -309,7 +308,7 @@ python 3_evaluate.py --metrics qa --subset 20
 ```
 
 `3_evaluate.py` 计算 BLEU-4、ROUGE-L、BERTScore-F1，写入
-`data/results/qa_results_v2.json`。正式提示固定为 concise 模式，
+`data/results/qa_results_v2.json`。评测提示固定为 concise 模式，
 与 `run_eval_resumable.py` 保持一致。
 
 `run_eval_resumable.py` 的汇总还包含 BLEU-1/2/4、ROUGE-1/2/L、
@@ -324,13 +323,13 @@ data/results/qa_summary_v2_<variant>[_global][_provider].json
 
 ## 7. 消融、基线与参数分析
 
-### 7.1 七项消融（论文 Table 6）
+### 7.1 七项消融
 
-`config.ABLATION_VARIANTS` 的实现 key 与论文名称的对应关系写在
-`config.ABLATION_PAPER_NAMES` 中。变体 key 为历史实现命名，为保持结果文件
-连续性不改动；表格与文档使用论文名称。
+`config.ABLATION_VARIANTS` 的实现 key 与消融名称的对应关系写在
+`config.ABLATION_PAPER_NAMES` 中。变体 key 为历史实现命名，为保持输出文件
+连续性不改动；表格与文档使用消融名称。
 
-| 论文名称（Table 6） | 实现变体 key | 关闭的部分 |
+| 消融名称 | 实现变体 key | 关闭的部分 |
 |---|---|---|
 | Text-level RRF | `-no-text-rrf` | 文本层 RRF |
 | Graph-level re-ranking | `-no-graph-rerank` | 图谱结构—语义重排序 |
@@ -342,9 +341,8 @@ data/results/qa_summary_v2_<variant>[_global][_provider].json
 
 `-no-diag-constraints` 虽沿用旧名，实际实现是删除
 `build_evidence_prompt()` 生成的 `【当前任务的组织要求】` 段，即按题型组织
-回答的指令，与论文 Table 6 的 Task-adaptive response organization 一致，
-并不存在独立的“诊断约束”模块。修改该变体的实现会使消融结果失去对应关系，
-因此本轮核对只更正文档名称，不改动代码行为。
+回答的指令，对应 Task-adaptive response organization 消融，并不存在独立的
+“诊断约束”模块。为避免改变消融行为，代码实现保持不变，仅在文档中统一名称。
 
 ### 7.2 完整对比运行
 
@@ -355,18 +353,17 @@ python run_eval_zeroshot.py --provider deepseek-v4-flash-0731
 python make_final_table.py --provider deepseek-v4-flash-0731
 ```
 
-论文使用的生成模型为 DeepSeek-V4-Flash-0731；跨模型对比使用
-`--provider shennong-v4.0` 与 `--provider qwen3.7-plus`。旧版
-`--provider deepseek`（`deepseek-chat`）仅为兼容保留，不是论文报告的结果。
+默认生成模型为 DeepSeek-V4-Flash-0731；可切换 `--provider shennong-v4.0`
+或 `--provider qwen3.7-plus`。旧版 `--provider deepseek`（`deepseek-chat`）
+仅为兼容保留。
 
 `run_all_variants.py` 串行运行完整模型、7 个消融和 8 个检索增强问答基线，共
-16 个变体；`run_eval_zeroshot.py` 单独运行论文 Table 4 中的 LLM-No Retrieval
-基线（提示词不含任何检索证据，其余设置与 full 一致）；`make_final_table.py`
+16 个变体；`run_eval_zeroshot.py` 单独运行 LLM-No Retrieval 基线（提示词不含任何检索证据，其余设置与 full 一致）；`make_final_table.py`
 读取 `qa_summary_v2_*.json` 并打印对比表/消融表，不写出新的结果文件。
 
-问答对比实验各方法对应的运行命令：
+各方法对应的运行命令：
 
-| 论文方法 | 运行命令 |
+| 方法 | 运行命令 |
 |---|---|
 | LLM-No Retrieval | `python run_eval_zeroshot.py` |
 | NaiveRAG | `python run_eval_resumable.py --variant naive-text` |
@@ -382,7 +379,7 @@ python make_final_table.py --provider deepseek-v4-flash-0731
 驱动检索。
 
 `run_all_variants.py` 优先使用
-`CDPKG/.venv-re/Scripts/python.exe`（原实验环境）启动子进程；该解释器不存在
+`CDPKG/.venv-re/Scripts/python.exe`（原开发环境）启动子进程；该解释器不存在
 时回退到当前 Python。也可以逐个运行：
 
 ```bash
@@ -416,7 +413,7 @@ python table3_graph_metrics.py
   社区检测，写 `data/graphrag/communities.json`。
 - `build_summaries.py` 为社区生成摘要，写
   `data/graphrag/community_summaries.json`，需要真实 LLM 配置；无 API Key
-  时客户端进入模拟模式，生成的占位摘要不能用于正式实验。
+  时客户端进入模拟模式，生成的占位摘要仅用于调试。
 - `generate_global_qa.py` 从图谱统计事实生成全局聚合题，目标约 90 条，
   写 `data/qa_global.json`。
 - `table3_graph_metrics.py` 计算 Graph-Hit@3、Graph-Recall@5、Anchor-MRR，

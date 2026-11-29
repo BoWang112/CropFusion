@@ -97,7 +97,7 @@ python ner.py \
 ```
 
 `--model_variant` 还支持 `roberta_crf`、`bert_bilstm_crf`、`bert_crf` 等基线；
-论文主模型为 `roberta_bilstm_crf`。脚本会在 `output_dir` 中保存模型、
+默认模型为 `roberta_bilstm_crf`。脚本会在 `output_dir` 中保存模型、
 标签映射和 tokenizer 文件，并执行验证/测试集评估。
 
 ---

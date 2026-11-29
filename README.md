@@ -2,17 +2,16 @@
 
 **CropFusion: Knowledge Graph-Enhanced Retrieval and Evidence-Grounded Generation for Crop Disease and Pest Question Answering**
 
-Research code accompanying our paper. The repository contains two related but
-**separately implemented** experimental systems:
+The repository contains two separately implemented systems:
 
-| System | Directory | Purpose | Evaluation data |
+| System | Directory | Purpose | Data files |
 |---|---|---|---|
 | Agricultural main system | `CDPKG/` | Crop disease/pest knowledge extraction, knowledge-graph construction, multi-view retrieval and evidence-grounded QA | Six example QA and six example few-shot items under `CDPKG/retrieval_qa/data/examples/`; full sets are not included |
-| 2WikiMultiHopQA external validation | `2wiki/` | A separate adaptation of retrieval/QA methods to an English multi-hop benchmark | `2wiki/data/sample.jsonl`, `sample_ids.json` and `fewshot_pool.jsonl` (public dataset samples) |
+| 2WikiMultiHopQA adaptation | `2wiki/` | A separate adaptation of retrieval/QA methods to an English multi-hop benchmark | `2wiki/data/sample.jsonl`, `sample_ids.json` and `fewshot_pool.jsonl` (public dataset samples) |
 
 > **Scope of this repository.** Source code and usage documentation, a small
-> example of the agricultural data, and the public 2WikiMultiHopQA samples used
-> in the evaluation are included. The full agricultural dataset and knowledge
+> example of the agricultural data, and the public 2WikiMultiHopQA samples are
+> included. The full agricultural dataset and knowledge
 > base, annotation data, generated QA/few-shot files, model checkpoints,
 > embedding weights, indexes, caches and result files are not included; the
 > sections below describe how to prepare and run them.
@@ -42,7 +41,7 @@ relevance. The selected evidence is then used in an evidence-grounded prompt
 with automatic task classification, dynamic few-shot selection and
 three-generation consistency selection.
 
-The `2wiki/` system is a **different, adapted experiment**. It uses
+The `2wiki/` system is a **separate, adapted implementation**. It uses
 question-local sentence corpora and mention graphs from the English
 2WikiMultiHopQA dataset, its own BGE-base-en embeddings, its own evidence
 budget and its own generation settings. It should not be read as the same
@@ -285,22 +284,19 @@ same keys.
 | `shennong-v4`, `shennong-v4.0` | `CDPKG_SHENNONG_V4_API_KEY` | `CDPKG_SHENNONG_V4_BASE_URL` | `CDPKG_SHENNONG_V4_MODEL` (code default `Shennong V4.0`) |
 | `qwen3.7-plus` | `CDPKG_QWEN_API_KEY` | `CDPKG_QWEN_BASE_URL` | `CDPKG_QWEN_MODEL` (code default `Qwen3.7-Plus`) |
 
-The paper's agricultural QA experiments use **DeepSeek-V4-Flash-0731** as the
-base generation model, with Shennong V4.0 and Qwen3.7-Plus used for the
-cross-model comparison (Table 5). Formal runs must therefore select
-`--provider deepseek-v4-flash-0731` (or `shennong-v4.0` / `qwen3.7-plus`); the
-legacy `deepseek` / `deepseek-chat` entry is kept only for backward
-compatibility and is **not** the model reported in the paper.
+The default generation model is **DeepSeek-V4-Flash-0731**. Select a provider
+with `--provider deepseek-v4-flash-0731`, `shennong-v4.0` or `qwen3.7-plus`; the
+legacy `deepseek` / `deepseek-chat` entry is kept for backward compatibility.
 
-The model names above are the identifiers reported in the paper. If a provider
-exposes a different API model ID, set the corresponding `*_MODEL` environment
-variable to that exact ID; the code never guesses an ID. No key is hardcoded.
+The model names above are the built-in defaults. If a provider exposes a
+different API model ID, set the corresponding `*_MODEL` environment variable to
+that exact ID; the code does not guess an ID. No key is hardcoded.
 
 The client has a deterministic mock mode for pipeline debugging when no API key
-is configured. Mock output is explicitly **not** a valid experiment result:
+is configured. Mock output is placeholder text for debugging only:
 `run_eval_resumable.py`, `run_all_variants.py` and the QA path of
 `3_evaluate.py` refuse to run when the client is in mock mode unless
-`--allow-mock` is passed. Retrieval evaluation does not require generation.
+`--allow-mock` is passed. Retrieval metrics do not require text generation.
 
 ### 2Wiki system
 
@@ -315,7 +311,7 @@ The 2Wiki scripts use a separate configuration in
 - embedding: `CDPKG/models/bge-base-en-v1.5` (768 dimensions).
 
 Do not apply the agricultural system's provider switching or 2048-token
-generation setting to the 2Wiki experiments.
+generation setting to the 2Wiki system.
 
 ### Retrieval and generation settings
 
@@ -394,8 +390,8 @@ execution order.
 ### 2WikiMultiHopQA
 
 The raw 2Wiki parquet files and the derived sentence corpus, embeddings and
-mention graphs are not included. The sampled questions used in the evaluation
-are provided in `2wiki/data/` (`sample.jsonl`, `sample_ids.json`,
+mention graphs are not included. The sampled questions are provided in
+`2wiki/data/` (`sample.jsonl`, `sample_ids.json`,
 `fewshot_pool.jsonl`). The raw files and everything downstream can be rebuilt
 with the scripts below.
 
@@ -408,13 +404,11 @@ python build_text_index.py    # sentences, BGE embeddings, lookup
 python build_graph.py         # question-local mention graphs
 ```
 
-`prepare_data.py` uses `TEST_PER_TYPE = 25` and `RANDOM_SEED = 42`, which is the
-setting used for the reported experiments; the 400-question configuration
-(100 per type) from earlier exploratory runs can be regenerated with
-`python prepare_data.py --per_type 100` but is **not** the reported setting, and
-`validate_protocol.py` will flag it. The downloader uses the public
-`datadream/wiki_hop` parquet mirror. The scripts write to `2wiki/data/`, which is
-git-ignored.
+`prepare_data.py` uses `TEST_PER_TYPE = 25` and `RANDOM_SEED = 42` by default;
+the 400-question configuration (100 per type) can be generated with
+`python prepare_data.py --per_type 100`, and `validate_protocol.py` will flag
+it. The downloader uses the public `datadream/wiki_hop` parquet mirror. The
+scripts write to `2wiki/data/`; only the sampled question files are tracked.
 
 ---
 
@@ -448,8 +442,8 @@ python 3_evaluate.py --metrics retrieval --methods all
 # --allow-mock is passed explicitly.
 python 3_evaluate.py --metrics qa --subset 20 --provider deepseek-v4-flash-0731
 
-# Resumable end-to-end evaluation for one formal variant.
-# The paper uses DeepSeek-V4-Flash-0731; use shennong-v4.0 or qwen3.7-plus for Table 5.
+# Resumable end-to-end evaluation for one variant.
+# Default model; switch with --provider (e.g. shennong-v4.0, qwen3.7-plus).
 python run_eval_resumable.py --variant full --provider deepseek-v4-flash-0731
 
 # Run full model + seven ablations + eight retrieval-augmented QA baselines.
@@ -470,7 +464,7 @@ single variant.
 
 Debugging without an API key is possible but must be requested explicitly, e.g.
 `python run_eval_resumable.py --variant full --allow-mock`. Mock output is
-deterministic placeholder text and is never a valid experiment result.
+deterministic placeholder text for debugging.
 
 Optional GraphRAG preprocessing (needed for community-based GraphRAG-Global and
 for `table3_graph_metrics.py`):
@@ -496,7 +490,7 @@ BLEU/ROUGE/BERTScore/Gscore generation metrics.
 
 ---
 
-## Running the 2Wiki experiment
+## Running the 2WikiMultiHopQA pipeline
 
 Run from `2wiki/experiments/2wiki/` (the scripts use absolute project paths):
 
@@ -517,13 +511,11 @@ python summary.py
 `run_ours_ablation.py` requires `--variant` and supports `--limit`, `--start`
 and `--force`.
 
-> **Ours-Full on 2Wiki.** In the 2Wiki experiment the `Ours-Full` table row is
-> taken from `run_ours_ablation.py --variant pure_graph8_fs_type`, and
-> `evaluate.py` maps the row to
-> `outputs/predictions/pure_graph8_fs_type.jsonl`. The `ours_full` method in
-> `run_method.py` is a different, earlier configuration kept for comparison
-> only. See [`2wiki/README.md`](2wiki/README.md#21-ours-full-细节) for both
-> recipes.
+> **Ours-Full on 2Wiki.** `evaluate.py` builds the `Ours-Full` row from
+> `outputs/predictions/pure_graph8_fs_type.jsonl`, produced by
+> `run_ours_ablation.py --variant pure_graph8_fs_type`. The `ours_full` method
+> in `run_method.py` is a separate configuration. See
+> [`2wiki/README.md`](2wiki/README.md#21-ours-full-细节) for both recipes.
 
 The default `evaluate.py` tables report **Answer EM / Answer F1**, per-type
 Answer EM/F1, and token/latency statistics. The file also contains support and
@@ -560,14 +552,14 @@ model.
 
 ---
 
-## Evaluation protocols at a glance
+## Metrics and outputs at a glance
 
-| Aspect | Agricultural main system | 2Wiki external validation |
+| Aspect | Agricultural system | 2Wiki system |
 |---|---|---|
 | Retrieval methods | 8 methods: NaiveRAG, Hybrid RAG, GraphRAG (Local Search), LightRAG, G-Retriever, PathRAG, SG-RAG, Ours-Retrieval | 9 comparison methods (1 no-retrieval + 8 retrieval-augmented) |
 | Retrieval metrics | P@3, R@3, F1@3, NDCG@3 over unified atomic evidence | Answer EM/F1; support/joint helpers exist but default tables are Answer EM/F1 |
 | QA metrics | BLEU-4, ROUGE-L, BERTScore; resumable runner also reports BLEU-1/2, ROUGE-1/2 and Gscore | Answer EM/F1, per-type EM/F1, token/latency, bootstrap CI |
-| Ablations | 7 (paper Table 6): text-level RRF, graph-level re-ranking, semantic-driven graph retrieval, entity-driven graph retrieval, evidence-grounded prompt, dynamic few-shot examples, task-adaptive response organization | Separate ablation variants in `run_ours_ablation.py`, not the same seven |
+| Ablations | 7 variants: text-level RRF, graph-level re-ranking, semantic-driven graph retrieval, entity-driven graph retrieval, evidence-grounded prompt, dynamic few-shot examples, task-adaptive response organization | Separate ablation variants in `run_ours_ablation.py`, not the same seven |
 | Graph | MultiDiGraph crop-pest KG | Question-local article mention graphs without relation labels |
 
 ---
@@ -590,10 +582,9 @@ model.
 - The retrieval index must be rebuilt after changing the extraction data or
   index construction code. `3_evaluate.py` warns when it detects an index
   without segment-level `meta.segment_id`.
-- The ablated variant key `-no-diag-constraints` keeps its original name for
-  reproducibility. It removes the `【当前任务的组织要求】` block from the prompt,
-  which is exactly the **task-adaptive response organization** ablation of
-  Table 6; it is not a separate diagnostic-reasoning module.
+- The ablated variant key `-no-diag-constraints` removes the
+  `【当前任务的组织要求】` block from the prompt, i.e. the **task-adaptive response
+  organization** ablation; it is not a separate diagnostic-reasoning module.
 
 ---
 

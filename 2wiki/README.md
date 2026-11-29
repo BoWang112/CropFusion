@@ -1,7 +1,7 @@
-# 2WikiMultiHopQA 外部验证实验
+# 2WikiMultiHopQA 适配实现
 
-本目录是在 **2WikiMultiHopQA** 英文多跳数据集上单独实现的适配实验，用于
-在统一证据预算和生成设置下比较 9 种方法。它**不是**农业主系统
+本目录是在 **2WikiMultiHopQA** 英文多跳数据集上单独实现的适配版本，包含
+在统一证据预算和生成设置下比较 9 种方法的代码。它**不是**农业主系统
 （`CDPKG/`）的同一套实现，也不使用农业系统的 MultiDiGraph 本体、中文
 BGE 模型、480 条 QA 集或 2048-token 生成参数。
 
@@ -14,7 +14,7 @@ BGE 模型、480 条 QA 集或 2048-token 生成参数。
 | 生成 | `deepseek-chat`，max_tokens=64 | 可切换 provider，max_tokens=2048 |
 | 指标 | Answer EM / F1，分任务，token/延迟，bootstrap | P@3/R@3/F1@3/NDCG@3 与 BLEU/ROUGE/BERTScore |
 
-> 仓库提供代码、使用方法，以及论文使用的 2WikiMultiHopQA 样本：
+> 仓库提供代码、使用方法，以及 2WikiMultiHopQA 样本：
 > `data/sample.jsonl`（100 条测试样本）、`data/sample_ids.json` 和
 > `data/fewshot_pool.jsonl`（40 条 few-shot）。原始 parquet、句级语料、嵌入、
 > 图缓存、预测、结果表和 LLM 缓存不随仓库提供。
@@ -28,7 +28,7 @@ BGE 模型、480 条 QA 集或 2048-token 生成参数。
 | 配置 | 值 |
 |---|---:|
 | 测试类型 | `comparison`, `inference`, `compositional`, `bridge-comparison` |
-| `TEST_PER_TYPE` | 25（共 100 条，与论文一致） |
+| `TEST_PER_TYPE` | 25（共 100 条） |
 | `FEWSHOT_PER_TYPE` | 10（共 40 条） |
 | 随机种子 | 42 |
 | 测试来源 | development split |
@@ -63,11 +63,11 @@ python prepare_data.py
   `fewshot_pool.jsonl`；
 - 校验测试集与 few-shot 的 id/问题文本不重叠。
 
-> `prepare_data.py` 的默认设置（`TEST_PER_TYPE=25`、`seed=42`）即论文报告的
-> 抽样配置，输出与仓库已提供的 `data/sample.jsonl`、`data/sample_ids.json`、
-> `data/fewshot_pool.jsonl` 一致；早期探索性实验使用的 400 条配置（每类
-> 100 条）可用 `python prepare_data.py --per_type 100` 重新生成，但不是论文
-> 报告的数据规模；`validate_protocol.py` 会按 100 条标准报错。
+> `prepare_data.py` 的默认设置（`TEST_PER_TYPE=25`、`seed=42`）输出与仓库
+> 已提供的 `data/sample.jsonl`、`data/sample_ids.json`、
+> `data/fewshot_pool.jsonl` 一致；400 条配置（每类 100 条）可用
+> `python prepare_data.py --per_type 100` 生成，`validate_protocol.py` 会按
+> 100 条标准报错。
 
 ### 1.3 文本索引
 
@@ -108,7 +108,7 @@ python validate_protocol.py
 ```
 
 `validate_protocol.py` 静态检查数据规模、类型均衡、id/问题隔离、证据预算、
-生成参数和泄漏防护等 14 项。任一检查失败时不应继续正式实验。
+生成参数和泄漏防护等 14 项。任一检查失败时请先修正配置再运行。
 
 ---
 
@@ -129,19 +129,18 @@ embedding、BM25、LLM、证据预算和输出格式。
 | 8 | SG-RAG | 实体+语义候选 → 查询条件词匹配 → Top-5 子图 |
 | 9 | Ours-Full | `run_ours_ablation.py --variant pure_graph8_fs_type`：实体锚点强制 + 语义排序 + 2-hop 展开 + 8 个图节点证据 + 按题型动态 Few-shot |
 
-> **Ours-Full 的实际来源。** 2Wiki 实验中的 `Ours-Full` 行由
-> `run_ours_ablation.py --variant pure_graph8_fs_type` 产生，`evaluate.py` 的
-> `Ours-Full` 行读取 `outputs/predictions/pure_graph8_fs_type.jsonl`。
-> `run_method.py` 中的 `ours_full` 是另一套较早的四路检索配置，仅保留作对比，
-> **不是** Ours-Full 对应的实现。
+> **Ours-Full 的实现。** `evaluate.py` 的 `Ours-Full` 行读取
+> `outputs/predictions/pure_graph8_fs_type.jsonl`，该文件由
+> `run_ours_ablation.py --variant pure_graph8_fs_type` 生成。
+> `run_method.py` 中的 `ours_full` 是另一套配置。
 
 `run_ours_ablation.py` 另含 15 个独立消融/变体（如 `anchor_retain`、
-`pure_graph8_fs_type` 等），其中只有 `pure_graph8_fs_type` 对应论文的
+`pure_graph8_fs_type` 等），其中 `pure_graph8_fs_type` 对应
 Ours-Full，其余不属于上述 9 个主方法。
 
 ### 2.1 Ours-Full 细节
 
-论文的 Ours-Full 由 `run_ours_ablation.py --variant pure_graph8_fs_type`
+Ours-Full 由 `run_ours_ablation.py --variant pure_graph8_fs_type`
 实现（`run_variant()` 中该变体分支）：
 
 1. 同时构造 Dense 与 BM25 文本检索列表，但本变体的证据池只使用图谱证据
@@ -204,7 +203,7 @@ python run_method.py --method ours_full
 python run_all.py --method pathrag
 
 # 5. Ours-Full 与消融/变体（--variant 必填）
-#    论文 Ours-Full = pure_graph8_fs_type，需在 evaluate.py 之前运行
+#    Ours-Full = pure_graph8_fs_type，需在 evaluate.py 之前运行
 python run_ours_ablation.py --variant pure_graph8_fs_type
 
 # 6. 评价与置信区间
@@ -240,7 +239,7 @@ python summary.py
 ├── g_retriever.jsonl
 ├── pathrag.jsonl
 ├── sg_rag.jsonl
-├── pure_graph8_fs_type.jsonl   # 论文 Ours-Full
+├── pure_graph8_fs_type.jsonl   # Ours-Full
 └── <ablation_variant>.jsonl
 ```
 
@@ -302,7 +301,7 @@ python plot_results.py --xlsx /path/to/results.xlsx --out /path/to/charts
 - `bootstrap.py` 和 `summary.py` 直接读取全部 9 个预测文件，缺少文件会失败。
 - 2Wiki 图是 article mention 图，没有农业 KG 的关系类型；结构分数不能与
   主系统的 MultiDiGraph 路径紧凑性逐项等同。
-- `run_ours_ablation.py` 是探索性变体集合，只有 `pure_graph8_fs_type` 对应
+- `run_ours_ablation.py` 包含多个变体，只有 `pure_graph8_fs_type` 对应
   Ours-Full；其余变体不应与主系统 README 中的七项消融混为一谈。
 - `pure_graph8_fs_type` 在共享检索设置（Top-20 dense/BM25、RRF k=60、2-hop
   扩展）之上，以实体锚点强制 + 语义排序选出 8 个图节点作为证据，并按题型
