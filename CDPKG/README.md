@@ -3,15 +3,14 @@
 本目录实现农业主系统的前半部分：基于 RoBERTa 的统一知识抽取、
 27 类实体 / 20 类关系本体映射，以及可被检索问答系统加载的多重关系知识图谱。
 
-> 代码、脚本与本体定义随仓库提供；标注数据、知识库 Excel、预训练权重和
-> 微调检查点不随仓库提供。下面的流程只会在输入文件和权重存在时运行。
+> 代码、脚本与本体定义见本目录；标注数据、知识库 Excel、预训练权重和
+> 微调检查点需自行准备。下面的流程依赖输入文件和权重。
 >
-> 仓库提供一小段知识图谱示例（60 个节点 / 80 条关系）位于
-> `results_merged/kg_27x20/examples/`，用于说明输出 CSV 的结构；完整图谱
-> 需按第 5 节从原始知识库构建。
+> `results_merged/kg_27x20/examples/` 是知识图谱示例（60 个节点 / 80 条关系），
+> 用于说明输出 CSV 的结构；完整图谱按第 5 节构建。
 >
-> 以下代码块均以**仓库根目录**为起点，可独立执行；每个代码块内部的 `cd`
-> 会切换到该步骤所需的工作目录。
+> 以下代码块均以**仓库根目录**为起点；每个代码块内部的 `cd` 会切换到该
+> 步骤所需的工作目录。
 
 ## 目录与模型
 
@@ -22,7 +21,7 @@
 | 知识抽取 | 上述 NER + RE | `extract_knowledge_merged.py` | 病害/虫害知识库 Excel | `results_merged/抽取结果.json` |
 | 图谱构建 | 本体映射 + 多重图 | `build_kg_29x20.py` | 知识库 Excel + 抽取结果 | `results_merged/kg_27x20/{nodes,relationships}.csv` |
 
-当前仓库中的合并数据规模（若未提供原始标注，则不会重新生成）：
+合并数据规模（需提供原始标注）：
 
 - NER：train 4,296 句 / val 537 句 / test 537 句（BIO 格式）；
 - RE：train 1,400 条 / val 175 条 / test 175 条（JSON）。
@@ -35,8 +34,7 @@
 ```
 
 NER 微调检查点目录为 `命名实体识别/checkpoint_merged811/`；RE 微调权重为
-`关系抽取/checkpoint_merged811/best_model.pt`。这些权重目录均被 `.gitignore`
-排除，不随仓库提供。
+`关系抽取/checkpoint_merged811/best_model.pt`。这些权重目录需自行准备。
 
 ---
 
@@ -63,7 +61,7 @@ python resplit_datasets.py --out 合并数据811 --seed 2019
 DATA_ROOT=/path/to/annotation_root python resplit_datasets.py --out 合并数据811
 ```
 
-注意：`虫害数据/` 使用相对当前工作目录的路径，因此应在 `CDPKG/` 下执行。
+注意：`虫害数据/` 使用相对当前工作目录的路径，因此工作目录应为 `CDPKG/`。
 原始标注数据请按上述结构自行准备。
 
 输出：
@@ -78,7 +76,7 @@ DATA_ROOT=/path/to/annotation_root python resplit_datasets.py --out 合并数据
 
 ## 2. 训练 NER（RoBERTa-BiLSTM-CRF）
 
-在 `CDPKG/命名实体识别/` 下执行：
+工作目录：`CDPKG/命名实体识别/`。
 
 ```bash
 cd CDPKG/命名实体识别
@@ -104,7 +102,7 @@ python ner.py \
 
 ## 3. 训练 RE（RoBERTa-CoPET-CasRel）
 
-在 `CDPKG/关系抽取/` 下直接运行脚本：
+工作目录：`CDPKG/关系抽取/`。
 
 ```bash
 cd CDPKG/关系抽取
@@ -133,14 +131,14 @@ python evaluate_re.py \
 ```
 
 `baselines_config.py` 登记了 CopyRE、SpERT、TPLinker、OneRel、纯 CasRel 等
-外部基线；它们的原始实现/预测文件未随仓库提供，需要通过
+外部基线；它们的原始实现/预测文件需通过
 `CDPKG_*_IMPL` / `CDPKG_*_PRED` 环境变量指定，不能使用模拟模型代替。
 
 ---
 
 ## 4. 抽取整个知识库
 
-在 `CDPKG/` 下执行两次：第一次处理病害知识库，第二次处理虫害知识库。
+工作目录：`CDPKG/`。第一次处理病害知识库，第二次处理虫害知识库。
 两次结果会合并写入同一个 `results_merged/抽取结果.json`，每条记录带
 `domain` 字段（`病害` 或 `虫害`）。
 
@@ -177,7 +175,7 @@ python extract_knowledge_merged.py \
 
 ## 5. 构建知识图谱
 
-在 `CDPKG/` 下运行：
+工作目录：`CDPKG/`。
 
 ```bash
 cd CDPKG
@@ -198,8 +196,8 @@ results_merged/kg_27x20/
 └── relationships.csv  # :START_ID, :TYPE, :END_ID, props
 ```
 
-仓库在 `results_merged/kg_27x20/examples/` 提供上述两个文件的示例片段
-（60 个节点 / 80 条关系），列名与完整文件一致；完整文件需运行本节脚本生成。
+`results_merged/kg_27x20/examples/` 下是上述两个文件的示例片段
+（60 个节点 / 80 条关系），列名与完整文件一致；完整文件由本节脚本生成。
 
 脚本名中的 `29x20` 是历史命名；实际使用的是下述 27 类实体 / 20 类关系本体，
 输出目录为 `kg_27x20/`。
@@ -310,7 +308,7 @@ pip install -r ../requirements.txt
 
 - 原始标注、知识库 Excel、合并数据和 checkpoint 需自行准备。
 - `resplit_datasets.py` 的外部标注目录需按上方结构提供；缺失时会直接失败。
-- `build_kg_29x20.py` 的路径和输入文件名是固定的，运行前需保证
+- `build_kg_29x20.py` 的路径和输入文件名是固定的，开始前需保证
   `results_merged/抽取结果.json` 与两个知识库文件存在。
 - `evaluate_re.py` 的外部基线（CopyRE/SpERT/TPLinker/OneRel/纯 CasRel）
-  需要真实实现或真实预测文件，仓库不提供模拟版本。
+  需要真实实现或真实预测文件，不使用模拟版本。

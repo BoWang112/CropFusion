@@ -6,15 +6,12 @@ The repository contains two separately implemented systems:
 
 | System | Directory | Purpose | Data files |
 |---|---|---|---|
-| Agricultural main system | `CDPKG/` | Crop disease/pest knowledge extraction, knowledge-graph construction, multi-view retrieval and evidence-grounded QA | Six example QA and six example few-shot items under `CDPKG/retrieval_qa/data/examples/`; full sets are not included |
+| Agricultural main system | `CDPKG/` | Crop disease/pest knowledge extraction, knowledge-graph construction, multi-view retrieval and evidence-grounded QA | Six example QA and six example few-shot items under `CDPKG/retrieval_qa/data/examples/` |
 | 2WikiMultiHopQA adaptation | `2wiki/` | A separate adaptation of retrieval/QA methods to an English multi-hop benchmark | `2wiki/data/sample.jsonl`, `sample_ids.json` and `fewshot_pool.jsonl` (public dataset samples) |
 
-> **Scope of this repository.** Source code and usage documentation, a small
-> example of the agricultural data, and the public 2WikiMultiHopQA samples are
-> included. The full agricultural dataset and knowledge base, annotation data,
-> generated QA/few-shot files, model checkpoints, embedding weights, indexes,
-> caches and result files are not included; the sections below describe how to
-> prepare and run them.
+> The repository contains the source code, usage documentation, the data
+> examples under `CDPKG/retrieval_qa/data/examples/`, and the 2WikiMultiHopQA
+> samples under `2wiki/data/`.
 >
 > The generator scripts write `review_status=pending` and never promote items to
 > `approved` automatically.
@@ -62,7 +59,7 @@ implementation or the same parameterisation as the agricultural system.
   relations such as `A-为害->B` and `A-影响->B` are stored separately, while
   repeated identical triples merge their source IDs.
 - **Four-path retrieval.** Dense, BM25, semantic-anchor graph retrieval and
-  explicit-entity graph retrieval run in parallel.
+  explicit-entity graph retrieval operate in parallel.
 - **Two-level fusion.** Text-level RRF produces Top-10 text evidence; graph
   candidates are re-ranked by
   `0.4 × structural compactness + 0.6 × triple–query semantic relevance` and
@@ -244,9 +241,6 @@ CropFusion/
         └── plot_results.py
 ```
 
-Data, model weights, indexes, caches and outputs are intentionally absent; only
-the small data examples and the public 2WikiMultiHopQA samples are included.
-
 ---
 
 ## Installation
@@ -295,7 +289,7 @@ that exact ID; the code does not guess an ID. No key is hardcoded.
 The client has a deterministic mock mode for pipeline debugging when no API key
 is configured. Mock output is placeholder text for debugging only:
 `run_eval_resumable.py`, `run_all_variants.py` and the QA path of
-`3_evaluate.py` refuse to run when the client is in mock mode unless
+`3_evaluate.py` exit when the client is in mock mode unless
 `--allow-mock` is passed. Retrieval metrics do not require text generation.
 
 ### 2Wiki system
@@ -337,10 +331,10 @@ The values below are implemented in `CDPKG/retrieval_qa/config.py` and
 
 ### Agricultural system
 
-The full knowledge bases, annotation data, extraction results and KG CSVs are
-not included; a 60-node / 80-relation excerpt is provided under
-`CDPKG/results_merged/kg_27x20/examples/` to show the CSV schema. Supply the
-missing inputs in the expected schema, then run the following from `CDPKG/`.
+The scripts expect the knowledge bases, annotation data and extraction results
+in the schema below. A 60-node / 80-relation excerpt under
+`CDPKG/results_merged/kg_27x20/examples/` shows the CSV schema. Working
+directory: `CDPKG/`.
 
 ```bash
 cd CDPKG
@@ -348,7 +342,7 @@ cd CDPKG
 # 1. Re-split annotation data 8:1:1 (requires the external annotation roots).
 python resplit_datasets.py --out 合并数据811 --seed 2019
 
-# 2. Train NER (run from CDPKG/命名实体识别).
+# 2. Train NER (working directory: CDPKG/命名实体识别).
 cd 命名实体识别
 python ner.py \
   --model_variant roberta_bilstm_crf \
@@ -362,7 +356,7 @@ python ner.py \
   --learning_rate 3e-5 --num_train_epochs 100 --seed 2019 \
   --do_train True --do_eval True --do_test True
 
-# 3. Train RE (run from CDPKG/关系抽取; paths are fixed in the script).
+# 3. Train RE (working directory: CDPKG/关系抽取; paths are fixed in the script).
 cd ../关系抽取
 python roberta_copet_casrel_merged811.py
 
@@ -383,17 +377,15 @@ python build_kg_29x20.py
 
 Set `DATA_ROOT` if the raw annotation directories are not at the default
 location expected by `resplit_datasets.py`. The `虫害数据/` sources are resolved
-relative to the working directory, so run the script from `CDPKG/`. See
+relative to the working directory, so call the script from `CDPKG/`. See
 [`CDPKG/README.md`](CDPKG/README.md) for the ontology, file schemas and exact
 execution order.
 
 ### 2WikiMultiHopQA
 
-The raw 2Wiki parquet files and the derived sentence corpus, embeddings and
-mention graphs are not included. The sampled questions are provided in
-`2wiki/data/` (`sample.jsonl`, `sample_ids.json`,
-`fewshot_pool.jsonl`). The raw files and everything downstream can be rebuilt
-with the scripts below.
+The scripts below download the raw 2Wiki parquet files and build the sentence
+corpus, embeddings and mention graphs. The sampled questions are in
+`2wiki/data/` (`sample.jsonl`, `sample_ids.json`, `fewshot_pool.jsonl`).
 
 ```bash
 cd 2wiki/experiments/2wiki
@@ -408,14 +400,14 @@ python build_graph.py         # question-local mention graphs
 the 400-question configuration (100 per type) can be generated with
 `python prepare_data.py --per_type 100`, and `validate_protocol.py` will flag
 it. The downloader uses the public `datadream/wiki_hop` parquet mirror. The
-scripts write to `2wiki/data/`; only the sampled question files are tracked.
+The scripts write to `2wiki/data/`.
 
 ---
 
-## Running the agricultural system
+## Usage: agricultural system
 
-All commands below are run from `CDPKG/retrieval_qa/`. Do **not** add a
-`retrieval_qa/` prefix when already in that directory. Detailed architecture
+All commands below use `CDPKG/retrieval_qa/` as the working directory. Do **not**
+add a `retrieval_qa/` prefix when already in that directory. Detailed architecture
 and evaluation notes are in
 [`CDPKG/retrieval_qa/README.md`](CDPKG/retrieval_qa/README.md).
 
@@ -446,7 +438,7 @@ python 3_evaluate.py --metrics qa --subset 20 --provider deepseek-v4-flash-0731
 # Default model; switch with --provider (e.g. shennong-v4.0, qwen3.7-plus).
 python run_eval_resumable.py --variant full --provider deepseek-v4-flash-0731
 
-# Run full model + seven ablations + eight retrieval-augmented QA baselines.
+# Full model + seven ablations + eight retrieval-augmented QA baselines.
 python run_all_variants.py --provider deepseek-v4-flash-0731
 
 # LLM-No Retrieval baseline (no textual or graph evidence).
@@ -458,9 +450,9 @@ python make_final_table.py --provider deepseek-v4-flash-0731
 
 `run_all_variants.py` launches its child processes with
 `CDPKG/.venv-re/Scripts/python.exe` when that interpreter exists (the original
-Windows environment) and otherwise falls back to the interpreter running the
-script. You can always run `run_eval_resumable.py --variant ...` directly for a
-single variant.
+Windows environment) and otherwise falls back to the current interpreter. A
+single variant can also be evaluated with
+`run_eval_resumable.py --variant ...`.
 
 Debugging without an API key is possible but must be requested explicitly, e.g.
 `python run_eval_resumable.py --variant full --allow-mock`. Mock output is
@@ -485,14 +477,14 @@ python param_sweep_gen.py --param text_top_k --subset 50
 ```
 
 `param_sweep_retrieval.py` uses the same atomic retrieval metrics as
-`3_evaluate.py`; `param_sweep_gen.py` runs generation-side scans and reports
+`3_evaluate.py`; `param_sweep_gen.py` performs generation-side scans and reports
 BLEU/ROUGE/BERTScore/Gscore generation metrics.
 
 ---
 
-## Running the 2WikiMultiHopQA pipeline
+## Usage: 2WikiMultiHopQA pipeline
 
-Run from `2wiki/experiments/2wiki/` (the scripts use absolute project paths):
+Working directory: `2wiki/experiments/2wiki/` (the scripts use absolute project paths):
 
 ```bash
 cd 2wiki/experiments/2wiki
@@ -524,8 +516,7 @@ outputs. `bootstrap.py` computes a paired bootstrap confidence interval
 (1,000 resamples, seed 42).
 
 `plot_results.py` is optional and requires an external workbook containing
-`Overall` and `Task-wise` sheets; no such workbook is included in the
-repository. Specify it explicitly:
+`Overall` and `Task-wise` sheets. Specify it explicitly:
 
 ```bash
 python plot_results.py --xlsx /path/to/results.xlsx --out /path/to/charts
@@ -538,7 +529,7 @@ configuration, evidence budget and output files.
 
 ## Unit tests
 
-Run from the repository root:
+Working directory: repository root.
 
 ```bash
 python -m unittest discover -s tests -p "test_multigraph_atomic_protocol.py" -v
@@ -547,8 +538,8 @@ python -m unittest discover -s tests -p "test_multigraph_atomic_protocol.py" -v
 The tests cover MultiDiGraph relation storage, duplicate-triple provenance,
 path direction/relation variants, graph reranking metadata, unified atomic
 evidence merging, Gold matching, P/R/F1/NDCG, eight-method protocol consistency
-and downstream MultiDiGraph compatibility. They run without a real LLM or BGE
-model.
+and downstream MultiDiGraph compatibility. They require neither a real LLM nor
+BGE weights.
 
 ---
 
@@ -558,7 +549,7 @@ model.
 |---|---|---|
 | Retrieval methods | 8 methods: NaiveRAG, Hybrid RAG, GraphRAG (Local Search), LightRAG, G-Retriever, PathRAG, SG-RAG, Ours-Retrieval | 9 comparison methods (1 no-retrieval + 8 retrieval-augmented) |
 | Retrieval metrics | P@3, R@3, F1@3, NDCG@3 over unified atomic evidence | Answer EM/F1; support/joint helpers exist but default tables are Answer EM/F1 |
-| QA metrics | BLEU-4, ROUGE-L, BERTScore; resumable runner also reports BLEU-1/2, ROUGE-1/2 and Gscore | Answer EM/F1, per-type EM/F1, token/latency, bootstrap CI |
+| QA metrics | BLEU-4, ROUGE-L, BERTScore; resumable script also reports BLEU-1/2, ROUGE-1/2 and Gscore | Answer EM/F1, per-type EM/F1, token/latency, bootstrap CI |
 | Ablations | 7 variants: text-level RRF, graph-level re-ranking, semantic-driven graph retrieval, entity-driven graph retrieval, evidence-grounded prompt, dynamic few-shot examples, task-adaptive response organization | Separate ablation variants in `run_ours_ablation.py`, not the same seven |
 | Graph | MultiDiGraph crop-pest KG | Question-local article mention graphs without relation labels |
 
@@ -570,10 +561,9 @@ model.
   items to `approved` automatically; manual review has to be performed outside
   the scripts.
 - `generate_fewshot_pool.py --semantic_audit` requires an external
-  `evidence_prompting_v3.py` that is not included; the default command omits
-  that flag.
+  `evidence_prompting_v3.py`; the default command omits that flag.
 - `run_all_variants.py` prefers the Windows `.venv-re` child interpreter and
-  falls back to the current interpreter when it is absent.
+  falls back to the current interpreter.
 - `table3_graph_metrics.py` needs the GraphRAG community and summary files;
   build them first.
 - The 2Wiki graph is a mention graph with no relation labels. Its structural

@@ -4,7 +4,7 @@
 `../results_merged/kg_27x20/` 的病虫害知识图谱之上，构建文本索引与
 多重图检索，融合文本/图谱证据，并用 LLM 生成有证据支撑的回答。
 
-> 本目录的脚本默认从 `CDPKG/retrieval_qa/` 运行，路径由 `config.py`
+> 本目录的脚本以 `CDPKG/retrieval_qa/` 为工作目录，路径由 `config.py`
 > 统一定位。若已在该目录，不要再加 `retrieval_qa/` 前缀。
 
 ## 1. 总体架构
@@ -78,7 +78,7 @@ python 1_build_index.py
 | `pest_vec_ids.json` | `pest_vecs.npy` 与片段 ID 的对齐顺序 |
 | `tri_cache.pkl` | 三元组线性化文本的向量缓存（图重排序加速） |
 
-`data/` 下除 `examples/` 外被 `.gitignore` 排除；索引需要在本机重新生成。
+索引文件由 `1_build_index.py` 生成到 `data/index/`。
 
 ### 2.3 检索参数
 
@@ -299,7 +299,7 @@ G-Retriever, PathRAG, SG-RAG, Ours-Retrieval
 
 检索评测本身不调用生成，但实体驱动检索的查询解析会优先使用 LLM
 （`--provider` 指定的模型），无 Key 时回退字典匹配；两种解析方式的结果可能
-不同，脚本会打印警告。运行检索评测前请为该 provider 配置 API Key。
+不同，脚本会打印警告。检索评测前请为该 provider 配置 API Key。
 
 ### 6.5 问答指标
 
@@ -344,7 +344,7 @@ data/results/qa_summary_v2_<variant>[_global][_provider].json
 回答的指令，对应 Task-adaptive response organization 消融，并不存在独立的
 “诊断约束”模块。为避免改变消融行为，代码实现保持不变，仅在文档中统一名称。
 
-### 7.2 完整对比运行
+### 7.2 完整对比
 
 ```bash
 python run_eval_resumable.py --variant full --provider deepseek-v4-flash-0731
@@ -357,13 +357,13 @@ python make_final_table.py --provider deepseek-v4-flash-0731
 或 `--provider qwen3.7-plus`。旧版 `--provider deepseek`（`deepseek-chat`）
 仅为兼容保留。
 
-`run_all_variants.py` 串行运行完整模型、7 个消融和 8 个检索增强问答基线，共
-16 个变体；`run_eval_zeroshot.py` 单独运行 LLM-No Retrieval 基线（提示词不含任何检索证据，其余设置与 full 一致）；`make_final_table.py`
+`run_all_variants.py` 串行生成完整模型、7 个消融和 8 个检索增强问答基线，共
+16 个变体；`run_eval_zeroshot.py` 生成 LLM-No Retrieval 基线（提示词不使用任何检索证据，其余设置与 full 一致）；`make_final_table.py`
 读取 `qa_summary_v2_*.json` 并打印对比表/消融表，不写出新的结果文件。
 
-各方法对应的运行命令：
+各方法对应的命令：
 
-| 方法 | 运行命令 |
+| 方法 | 命令 |
 |---|---|
 | LLM-No Retrieval | `python run_eval_zeroshot.py` |
 | NaiveRAG | `python run_eval_resumable.py --variant naive-text` |
@@ -380,7 +380,7 @@ python make_final_table.py --provider deepseek-v4-flash-0731
 
 `run_all_variants.py` 优先使用
 `CDPKG/.venv-re/Scripts/python.exe`（原开发环境）启动子进程；该解释器不存在
-时回退到当前 Python。也可以逐个运行：
+时回退到当前 Python。也可以逐个调用：
 
 ```bash
 python run_eval_resumable.py --variant <variant> --provider deepseek-v4-flash-0731
@@ -426,9 +426,9 @@ GraphRAG-Global 要得到有意义的结果则需要社区摘要。
 
 ## 8. 评测数据与 Few-shot 数据
 
-仓库只发布少量示例：`data/examples/qa_test_examples.json`（六类任务各 1 条）
-与 `data/examples/fewshot_pool_examples.json`（六类任务各 1 条），字段与完整
-文件完全一致。完整数据集可按下列脚本生成，不随仓库提供。
+`data/examples/qa_test_examples.json`（六类任务各 1 条）与
+`data/examples/fewshot_pool_examples.json`（六类任务各 1 条）为数据示例，字段
+与完整文件完全一致。完整数据集由下列脚本生成。
 
 ### 8.1 480 条 QA 候选
 
@@ -436,7 +436,7 @@ GraphRAG-Global 要得到有意义的结果则需要社区摘要。
 python generate_qa_test.py
 ```
 
-- 输出：`data/qa_test.json`（本机文件，不随仓库提供）。
+- 输出：`data/qa_test.json`。
 - 规模：480 条，固定随机种子 2026。
 - 分布：多条件综合推理 140、防治措施推荐 140、病虫害识别 50、
   症状解析 50、条件判断 50、相似病虫害鉴别 50。
@@ -457,24 +457,24 @@ python generate_fewshot_pool.py --per_task 30
 - 规模：六类任务各 30 条，共 180 条；`review_status` 同样为 `pending`。
 - 默认生成会在 `qa_test.json` 存在时与其做问题/证据层面的去重；可用
   `--require_eval` 强制要求测试集存在。
-- `--semantic_audit` 需要外部 `evidence_prompting_v3.py`，该文件不在仓库中；
-  默认命令不启用它。若只需要生成候选池，请使用上面的默认命令。
+- `--semantic_audit` 需要外部 `evidence_prompting_v3.py`；默认命令不启用它。
+  若只需要生成候选池，请使用上面的默认命令。
 
 ### 8.3 全局聚合题
 
 `generate_global_qa.py` 生成约 90 条图谱统计型问题，供
-`run_eval_resumable.py --dataset global` 和 GraphRAG-Global 使用。它不是
-480 条主测试集的一部分。
+`run_eval_resumable.py --dataset global` 和 GraphRAG-Global 使用，与 480 条
+QA 集分开。
 
 ---
 
 ## 9. 已知限制
 
-- 索引、完整的 QA/few-shot 文件、社区摘要、预测和结果均未随仓库提供（仅
-  提供 `data/examples/` 下的示例）；需在本地准备输入数据与模型后重新生成。
+- 索引、完整的 QA/few-shot 文件、社区摘要和预测文件由各脚本生成；本地需准备
+  输入数据与模型。
 - 生成器写出的 QA/few-shot 数据均为 `pending` 候选，脚本不会自动改为
   `approved`；人工审核需在脚本之外完成。
-- `generate_fewshot_pool.py --semantic_audit` 依赖仓库未提供的
+- `generate_fewshot_pool.py --semantic_audit` 依赖外部
   `evidence_prompting_v3.py`。
 - `run_all_variants.py` 优先使用 Windows `.venv-re` 解释器，缺失时回退到当前
   解释器。
@@ -484,7 +484,7 @@ python generate_fewshot_pool.py --per_task 30
 
 ## 10. 单元测试
 
-在仓库根目录运行：
+工作目录：仓库根目录。
 
 ```bash
 python -m unittest discover -s tests -p "test_multigraph_atomic_protocol.py" -v
