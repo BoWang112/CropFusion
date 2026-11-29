@@ -11,10 +11,10 @@ The repository contains two separately implemented systems:
 
 > **Scope of this repository.** Source code and usage documentation, a small
 > example of the agricultural data, and the public 2WikiMultiHopQA samples are
-> included. The full agricultural dataset and knowledge
-> base, annotation data, generated QA/few-shot files, model checkpoints,
-> embedding weights, indexes, caches and result files are not included; the
-> sections below describe how to prepare and run them.
+> included. The full agricultural dataset and knowledge base, annotation data,
+> generated QA/few-shot files, model checkpoints, embedding weights, indexes,
+> caches and result files are not included; the sections below describe how to
+> prepare and run them.
 >
 > The generator scripts write `review_status=pending` and never promote items to
 > `approved` automatically.
