@@ -364,6 +364,23 @@ python make_final_table.py --provider deepseek-v4-flash-0731
 基线（提示词不含任何检索证据，其余设置与 full 一致）；`make_final_table.py`
 读取 `qa_summary_v2_*.json` 并打印对比表/消融表，不写出新的结果文件。
 
+问答对比实验各方法对应的运行命令：
+
+| 论文方法 | 运行命令 |
+|---|---|
+| LLM-No Retrieval | `python run_eval_zeroshot.py` |
+| NaiveRAG | `python run_eval_resumable.py --variant naive-text` |
+| Hybrid RAG | `python run_eval_resumable.py --variant hybrid-text` |
+| GraphRAG | `python run_eval_resumable.py --variant grag-local` |
+| LightRAG | `python run_eval_resumable.py --variant lightrag` |
+| G-Retriever | `python run_eval_resumable.py --variant g-retriever` |
+| PathRAG | `python run_eval_resumable.py --variant pathrag` |
+| SG-RAG | `python run_eval_resumable.py --variant sg-rag` |
+| Ours-Full | `python run_eval_resumable.py --variant full` |
+
+`graph-only` 是仅保留图谱证据通道的附加变体，在图谱通道上使用本系统的语义/实体
+驱动检索。
+
 `run_all_variants.py` 优先使用
 `CDPKG/.venv-re/Scripts/python.exe`（原实验环境）启动子进程；该解释器不存在
 时回退到当前 Python。也可以逐个运行：
